@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --gr-bg: #f8fafc;
+  --gr-surface: #ffffff;
+  --gr-surface-muted: #f1f5f9;
+  --gr-border: #e2e8f0;
+  --gr-text: #0f172a;
+  --gr-text-secondary: #475569;
+  --gr-accent: #2563eb;
+}
+
+body {
+  background-color: var(--gr-bg);
+  color: var(--gr-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo",
+    "Noto Sans KR", "Malgun Gothic", sans-serif;
+}

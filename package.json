@@ -1,0 +1,51 @@
+{
+  "name": "genrank-app",
+  "version": "1.0.0",
+  "description": "> **6개 AI에게 물어보고, 진짜 물량전으로 끝장 승부를 낸다.**",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint src e2e",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BackSong001/GenRank-Battle.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/BackSong001/GenRank-Battle/issues"
+  },
+  "homepage": "https://github.com/BackSong001/GenRank-Battle#readme",
+  "dependencies": {
+    "lucide-react": "^1.95.0",
+    "next": "^15.3.3",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.3",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

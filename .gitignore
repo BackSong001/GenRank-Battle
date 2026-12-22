@@ -1,1 +1,17 @@
 .env
+.env.*
+!.env.example
+node_modules
+.next
+.open-next
+.wrangler
+out
+dist
+coverage
+playwright-report
+test-results
+*.log
+*.tsbuildinfo
+demo-videos
+.DS_Store
+next-env.d.ts

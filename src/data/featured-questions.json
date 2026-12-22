@@ -1,0 +1,555 @@
+{
+  "questions": {
+    "ko": [
+      {
+        "slug": "restaurant-brands-best-general",
+        "text": "치킨 프랜차이즈 순위 알려줘",
+        "category": "외식 프랜차이즈",
+        "categoryKey": "services-restaurant-brands"
+      },
+      {
+        "slug": "cafes-best-general",
+        "text": "카페 프랜차이즈 순위 알려줘",
+        "category": "카페 및 베이커리",
+        "categoryKey": "places-cafes"
+      },
+      {
+        "slug": "electronics-phones-best-general-2",
+        "text": "가성비 좋은 스마트폰 추천해 줘",
+        "category": "스마트폰 및 태블릿",
+        "categoryKey": "products-electronics-phones"
+      },
+      {
+        "slug": "food-instant-best-convenience-store-food",
+        "text": "편의점 도시락 맛있는 거 추천해 줘",
+        "category": "라면 및 간편식",
+        "categoryKey": "products-food-instant"
+      },
+      {
+        "slug": "music-ballad-best-general",
+        "text": "역대 최고의 발라드 가수 누구야?",
+        "category": "발라드 및 R&B",
+        "categoryKey": "content-music-ballad"
+      },
+      {
+        "slug": "influential-people-modern-era-ko",
+        "text": "현대에 가장 영향력 있는 인물은 누구인가?",
+        "category": "인물",
+        "categoryKey": "people"
+      }
+    ],
+    "en": [
+      {
+        "slug": "coffee-brands",
+        "text": "What are the best coffee brands?",
+        "category": "Coffee",
+        "categoryKey": "products-food-coffee"
+      },
+      {
+        "slug": "budget-laptops-strong-performance",
+        "text": "What are the best budget laptops with strong performance?",
+        "category": "Computers & Laptops",
+        "categoryKey": "products-electronics-computers"
+      },
+      {
+        "slug": "headphones-sound-quality",
+        "text": "What are the best headphones for sound quality?",
+        "category": "Audio & Headphones",
+        "categoryKey": "products-electronics-audio"
+      },
+      {
+        "slug": "breakfast-chains",
+        "text": "Which breakfast chains are the best?",
+        "category": "Restaurant Chains",
+        "categoryKey": "services-restaurant-brands"
+      }
+    ],
+    "ja": [
+      {
+        "slug": "food-coffee-best-canned-bottled",
+        "text": "おいしい缶コーヒー・ペットボトルコーヒーは？",
+        "category": "コーヒー",
+        "categoryKey": "products-food-coffee"
+      },
+      {
+        "slug": "gaming-mobile-best-general-3-ja",
+        "text": "通勤中に気軽に遊べるスマホゲームは？",
+        "category": "スマホゲーム",
+        "categoryKey": "content-gaming-mobile"
+      },
+      {
+        "slug": "casual-dining-chains-ja",
+        "text": "おすすめのファミレスは？",
+        "category": "外食チェーン",
+        "categoryKey": "services-restaurant-brands"
+      },
+      {
+        "slug": "bakery-chains-ja",
+        "text": "おすすめのベーカリーチェーンは？",
+        "category": "カフェ・ベーカリー",
+        "categoryKey": "places-cafes"
+      }
+    ]
+  },
+  "fallbackSnapshot": {
+    "question": {
+      "id": "5057aec4-7b7a-4e2e-a721-2ee0282d6ee7",
+      "slug": "restaurant-brands-best-general",
+      "text": "치킨 프랜차이즈 순위 알려줘",
+      "status": "active",
+      "replaced_by": null,
+      "region_id": null,
+      "intent": "best",
+      "topic": null,
+      "categories": [
+        "services-restaurant-brands"
+      ]
+    },
+    "week_start": "2026-12-20",
+    "methodology_version": "7.2",
+    "models": [
+      {
+        "model_id": "anthropic/claude-haiku-5.5",
+        "name": "Claude Haiku 5.5",
+        "provider": "Anthropic",
+        "weight": 0.19,
+        "web_search": true,
+        "collection": "api"
+      },
+      {
+        "model_id": "google/gemini-3.5-flash-lite",
+        "name": "Gemini 3.5 Flash-Lite",
+        "provider": "Google",
+        "weight": 0.16,
+        "web_search": true,
+        "collection": "api"
+      },
+      {
+        "model_id": "openai/gpt-6-luna",
+        "name": "GPT-6 Luna",
+        "provider": "OpenAI",
+        "weight": 0.25,
+        "web_search": true,
+        "collection": "api"
+      },
+      {
+        "model_id": "serpapi/google-ai-overview",
+        "name": "Google AI Overviews",
+        "provider": "Google",
+        "weight": 0.09,
+        "web_search": true,
+        "collection": "api"
+      },
+      {
+        "model_id": "serpapi/naver-ai-mode",
+        "name": "Naver AI Tab",
+        "provider": "Naver",
+        "weight": 0.08,
+        "web_search": true,
+        "collection": "api"
+      },
+      {
+        "model_id": "serpapi/naver-ai-overview",
+        "name": "Naver AI Briefing",
+        "provider": "Naver",
+        "weight": 0.23,
+        "web_search": true,
+        "collection": "api"
+      }
+    ],
+    "responses": [
+      {
+        "model_id": "anthropic/claude-haiku-5.5",
+        "measured_at": "2026-12-19T15:37:42.825+00:00",
+        "week_start": "2026-12-20",
+        "route": "direct",
+        "search_location": null,
+        "response_text": "치킨 프랜차이즈 순위는 **가맹점 수**와 **브랜드 평판**으로 나뉘는데, 기준에 따라 결과가 꽤 다릅니다.\n\n**1. 가맹점 수 순위 (2024년 말 기준, 가장 많이 인용되는 자료)**\n\n1. BBQ: 2,316개. 공정거래위원회 가맹사업정보제공시스템에 따르면 지난해 기준 BBQ 가맹점 수는 2316개로 전년보다 67개 늘어 bhc를 제치고 1년 만에 1위 자리를 되찾았다.\n2. bhc: 2,228개 (지난 2023년보다 48개 줄어 두 번째로 많다)\n3. 교촌치킨: 1,361개\n4. 처갓집양념치킨: 1,254개\n5. 굽네치킨: 1,154개\n\n이후 순위로는 4처",
+        "entities": [
+          {
+            "id": "bb49d24f-307a-4ec4-b2d3-c4ff6ee4211f",
+            "slug": "bbq",
+            "name": "BBQ",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          },
+          {
+            "id": "2afacffa-9383-4c06-b220-71bc4ff75b56",
+            "slug": "60계치킨",
+            "name": "60계치킨",
+            "rank": 4,
+            "role": "answer"
+          },
+          {
+            "id": "c36aecc3-2907-46d5-8c91-a35daa7f7542",
+            "slug": "처갓집양념치킨",
+            "name": "처갓집양념치킨",
+            "rank": 4,
+            "role": "answer"
+          },
+          {
+            "id": "246b178b-9833-47b1-96ca-60ce0df8aa0e",
+            "slug": "맘스터치",
+            "name": "맘스터치",
+            "rank": 5,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://news.nate.com/view/20251228n03283",
+            "domain": "news.nate.com",
+            "title": "치킨 프랜차이즈 가맹점 3만개 돌파…전년보다 5.3% ↑ : 네이트 뉴스",
+            "type": "portal"
+          },
+          {
+            "url": "https://fchamall.com/franchise/%EC%B9%98%ED%82%A8",
+            "domain": "fchamall.com",
+            "title": "2026 치킨 프랜차이즈 순위 TOP 10 — BBQ·BHC 가맹점 수·매출 비교 · 프차몰",
+            "type": "other"
+          },
+          {
+            "url": "https://www.etoday.co.kr/news/view/2540156",
+            "domain": "etoday.co.kr",
+            "title": "치킨 프랜차이즈 가맹점 3만 개 시대…내수 포화에 점당 매출 정체 - 이투데이",
+            "type": "media"
+          }
+        ],
+        "status": "ok"
+      },
+      {
+        "model_id": "google/gemini-3.5-flash-lite",
+        "measured_at": "2026-12-19T15:37:40.77+00:00",
+        "week_start": "2026-12-20",
+        "route": "openrouter",
+        "search_location": null,
+        "response_text": "국내 치킨 프랜차이즈 순위는 기준(매출액, 가맹점 수, 소비자 선호도 등)에 따라 조금씩 다르게 나타납니다. 공정거래위원회 정보공개서 및 업계 통계를 바탕으로 한 주요 기준별 순위는 다음과 같습니다.\n\n---\n\n### 1. 가맹점 수 기준 순위 (매장 개수)\n전국에 가장 많은 가맹점을 보유하고 있는 브랜드 순위입니다. (주요 빅3 브랜드가 매장 수에서도 최상위권을 차지하고 있습니다)\n\n1. **제너시스BBQ (BBQ)** (약 2,300여 개)\n2. **bhc치킨** (약 2,200~2,250여 개)\n3. **교촌치킨** (약 1,360여 개)\n4. **처갓집양념치킨",
+        "entities": [
+          {
+            "id": "e5262362-609f-4e33-a86b-48d728044349",
+            "slug": "bbq-제너시스bbq",
+            "name": "BBQ (제너시스BBQ)",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "2afacffa-9383-4c06-b220-71bc4ff75b56",
+            "slug": "60계치킨",
+            "name": "60계치킨",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "5acb022b-12bb-490a-b411-ed2393c908b7",
+            "slug": "청년치킨",
+            "name": "청년치킨",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "246b178b-9833-47b1-96ca-60ce0df8aa0e",
+            "slug": "맘스터치",
+            "name": "맘스터치",
+            "rank": 3,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://jeongyukheon.com/data/franchise/",
+            "domain": "jeongyukheon.com",
+            "title": "jeongyukheon.com",
+            "type": "other"
+          },
+          {
+            "url": "https://www.energy-news.co.kr/news/articleView.html?idxno=227365",
+            "domain": "energy-news.co.kr",
+            "title": "energy-news.co.kr",
+            "type": "other"
+          },
+          {
+            "url": "https://fchamall.com/franchise/%EC%B9%98%ED%82%A8",
+            "domain": "fchamall.com",
+            "title": "fchamall.com",
+            "type": "other"
+          }
+        ],
+        "status": "ok"
+      },
+      {
+        "model_id": "openai/gpt-6-luna",
+        "measured_at": "2026-12-19T15:37:45.741+00:00",
+        "week_start": "2026-12-20",
+        "route": "direct",
+        "search_location": null,
+        "response_text": "치킨 프랜차이즈를 **가맹점 수, 즉 브랜드 규모 기준**으로 보면 아래 순서예요. **2026년 12월 19일 기준으로 확인되는 공정위 정보공개서 공시 자료**를 집계한 순위입니다. 브랜드마다 최신 공시 연도는 다를 수 있어요. ([jumpo.shop](https://jumpo.shop/franchise-ranking/chicken/))\n\n| 순위 | 브랜드 | 가맹점 수 |\n|---:|---|---:|\n| 1 | BBQ | 2,387개 |\n| 2 | BHC | 2,262개 |\n| 3 | 교촌치킨 | 1,362개 |\n| 4 | 처갓집양념치킨 | 1,246개 |\n| ",
+        "entities": [
+          {
+            "id": "bb49d24f-307a-4ec4-b2d3-c4ff6ee4211f",
+            "slug": "bbq",
+            "name": "BBQ",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          },
+          {
+            "id": "c36aecc3-2907-46d5-8c91-a35daa7f7542",
+            "slug": "처갓집양념치킨",
+            "name": "처갓집양념치킨",
+            "rank": 4,
+            "role": "answer"
+          },
+          {
+            "id": "bcd712ad-b413-4f82-bab9-9a32bd34d86b",
+            "slug": "굽네치킨",
+            "name": "굽네치킨",
+            "rank": 5,
+            "role": "answer"
+          },
+          {
+            "id": "cb27d1d1-c850-4a28-b7e8-c0f81f475046",
+            "slug": "페리카나",
+            "name": "페리카나",
+            "rank": 6,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://jumpo.shop/franchise-ranking/chicken/",
+            "domain": "jumpo.shop",
+            "title": "2026년 치킨 프랜차이즈 순위 · 치킨 브랜드 순위·치킨 순위 비교 | 공정위 공시 데이터 기준",
+            "type": "other"
+          }
+        ],
+        "status": "ok"
+      },
+      {
+        "model_id": "serpapi/google-ai-overview",
+        "measured_at": "2026-12-19T15:37:46.043+00:00",
+        "week_start": "2026-12-20",
+        "route": "direct",
+        "search_location": null,
+        "response_text": "대한민국 치킨 프랜차이즈 순위는 매출·매장 규모, 브랜드 지수, 소비자 구매액 등 어떤 기준으로 보느냐에 따라 조금씩 다릅니다. 전반적으로는 [강조 표시 시작] BBQ·BHC·교촌치킨 [강조 표시 끝] 이 빅3를 이루고 있습니다.\n\n## 1. 가맹점 수·규모 기준 주요 브랜드\n\n프랜차이즈 비교 자료 기준으로 매장 수와 영업 규모에서 상위권을 형성하는 곳들입니다.\n\n- — 약 2,300여 개 수준으로 꼽히는 대형 매장망을 갖춘 대표 브랜드입니다.\n\n- BHC — BBQ와 함께 매장 수·매출 양쪽에서 최상위권을 다툽니다.\n\n- 교촌치킨 — 매장 수는 상대적으로 적지만 점",
+        "entities": [
+          {
+            "id": "246b178b-9833-47b1-96ca-60ce0df8aa0e",
+            "slug": "맘스터치",
+            "name": "맘스터치",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "bb49d24f-307a-4ec4-b2d3-c4ff6ee4211f",
+            "slug": "bbq",
+            "name": "BBQ",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "93513645-bf79-4fb2-b03d-076288501e22",
+            "slug": "푸라닭",
+            "name": "푸라닭",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "2afacffa-9383-4c06-b220-71bc4ff75b56",
+            "slug": "60계치킨",
+            "name": "60계치킨",
+            "rank": 3,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://www.instagram.com/p/C5sKJN8r4rU/",
+            "domain": "instagram.com",
+            "title": "eyesmag 아이즈매거진 | 치킨 프랜차이즈 매출 순위는? 1위 타이틀은 bhc ...",
+            "type": "social"
+          },
+          {
+            "url": "https://www.trendmonitor.co.kr/tmweb/trend/etcTrend/detail.do?bIdx=44&code=DDB&trendType=ranking",
+            "domain": "trendmonitor.co.kr",
+            "title": "치킨플레이션 속 승자는 누구? 2026년 2분기 치킨 브랜드 인기 순위",
+            "type": "other"
+          },
+          {
+            "url": "https://hi-franchise.com/bbs/board.php?bo_table=franchise&sfl=wr_6&stx=%EC%B9%98%ED%82%A8",
+            "domain": "hi-franchise.com",
+            "title": "Franchise TOP 300 1 페이지 | Hi - 하이프랜차이즈",
+            "type": "other"
+          }
+        ],
+        "status": "ok"
+      },
+      {
+        "model_id": "serpapi/naver-ai-mode",
+        "measured_at": "2026-12-19T15:37:46.939+00:00",
+        "week_start": "2026-12-20",
+        "route": "direct",
+        "search_location": null,
+        "response_text": "**2025년 기준** 치킨 프랜차이즈 순위는 기준에 따라 달라요. **본사 매출**은 bhc, BBQ, 교촌 순이고, **가맹점 수**는 BBQ, bhc, 교촌 순입니다. **가맹점당 평균 매출**은 교촌이 가장 높아요. [1, 2]\n\n### 기준별 치킨 프랜차이즈 순위\n\n| 기준 | 1위 | 2위 | 3위 |\n|---|---|---|---|\n| 본사 매출 | bhc | BBQ | 교촌치킨 |\n| 가맹점 수 | BBQ | bhc | 교촌치킨 |\n| 가맹점당 평균 매출 | 교촌치킨 | bhc | BBQ |\n\n [1, 2]\n\n본사 매출은 가맹점에 재료를 팔아 번 돈도 ",
+        "entities": [
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "bb49d24f-307a-4ec4-b2d3-c4ff6ee4211f",
+            "slug": "bbq",
+            "name": "BBQ",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://blog.naver.com/richhami_/224510239308",
+            "domain": "blog.naver.com",
+            "title": "다 자기가 1등이라던데? 치킨 브랜드 순위의 진실",
+            "type": "portal"
+          },
+          {
+            "url": "https://blog.naver.com/startup_labs/224515920878",
+            "domain": "blog.naver.com",
+            "title": "치킨 브랜드 순위 TOP10 (2026), 매장 수·폐점률·평균 매출 비교",
+            "type": "portal"
+          }
+        ],
+        "status": "ok"
+      },
+      {
+        "model_id": "serpapi/naver-ai-overview",
+        "measured_at": "2026-12-19T15:37:41.075+00:00",
+        "week_start": "2026-12-20",
+        "route": "direct",
+        "search_location": null,
+        "response_text": "치킨 프랜차이즈 순위는 어떤 기준으로 보느냐에 따라 가맹점 수, 평균 매출, 폐점률 등 다양한 지표로 확인할 수 있습니다.\n\n### 가맹점 수 기준 순위[7] [10]\n가맹점 수 기준으로 볼 때, 비비큐(BBQ)가 가장 많은 가맹점을 보유하고 있으며, BHC, 교촌치킨 등이 그 뒤를 잇고 있습니다.[7] [10]\n\n### 평균 매출 기준 순위[7] [10]\n평균 매출액 기준으로 보면 교촌치킨이 1위를 차지하고 있으며, BHC, BBQ 등이 높은 순위를 보이고 있습니다.[7] [10]\n\n### 폐점률 기준 순위[8]\n폐점률이 낮은 순으로 평가했을 때, 60계치킨이 1위",
+        "entities": [
+          {
+            "id": "2afacffa-9383-4c06-b220-71bc4ff75b56",
+            "slug": "60계치킨",
+            "name": "60계치킨",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "bb49d24f-307a-4ec4-b2d3-c4ff6ee4211f",
+            "slug": "bbq",
+            "name": "BBQ",
+            "rank": 1,
+            "role": "answer"
+          },
+          {
+            "id": "328cd6d7-e02e-47dc-a6a8-0d654c543545",
+            "slug": "bhc",
+            "name": "bhc",
+            "rank": 2,
+            "role": "answer"
+          },
+          {
+            "id": "b99f3323-1614-4e8d-8cae-cfcb7030f52d",
+            "slug": "교촌치킨",
+            "name": "교촌치킨",
+            "rank": 3,
+            "role": "answer"
+          },
+          {
+            "id": "bcd712ad-b413-4f82-bab9-9a32bd34d86b",
+            "slug": "굽네치킨",
+            "name": "굽네치킨",
+            "rank": 3,
+            "role": "answer"
+          }
+        ],
+        "citations": [
+          {
+            "url": "https://www.genrank.com/ko-kr/e/%EA%B5%90%EC%B4%8C%EC%B9%98%ED%82%A8",
+            "domain": "genrank.com",
+            "title": "교촌치킨: GenRank.com 순위 | GenRank.com",
+            "type": "other"
+          },
+          {
+            "url": "https://blog.naver.com/dayby_jnam/224493934552",
+            "domain": "blog.naver.com",
+            "title": "2026 치킨 프랜차이즈 순위 TOP 20, 매장 수 1위와 점포당 매출 1위는?",
+            "type": "portal"
+          },
+          {
+            "url": "https://blog.naver.com/mokapang1761/224360155649",
+            "domain": "blog.naver.com",
+            "title": "2025년 국내 치킨 프랜차이즈 매출 순위 TOP 10",
+            "type": "portal"
+          }
+        ],
+        "status": "ok"
+      }
+    ]
+  }
+}

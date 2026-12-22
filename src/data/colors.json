@@ -1,0 +1,38 @@
+{
+  "name": "GenRank Light Editorial Theme",
+  "source": "Editable theme palette inspired by GenRank.com clean light data dashboard",
+  "background": "#F8FAFC",
+  "surface": "#FFFFFF",
+  "surfaceMuted": "#F1F5F9",
+  "border": "#E2E8F0",
+  "borderStrong": "#CBD5E1",
+  "text": "#0F172A",
+  "textSecondary": "#475569",
+  "textMuted": "#64748B",
+  "primary": "#0F172A",
+  "primaryText": "#FFFFFF",
+  "accent": "#2563EB",
+  "accentSoft": "#EFF6FF",
+  "positive": "#16A34A",
+  "positiveSoft": "#F0FDF4",
+  "negative": "#DC2626",
+  "negativeSoft": "#FEF2F2",
+  "warning": "#D97706",
+  "warningSoft": "#FFFBEB",
+  "arena": {
+    "backdrop": "#FFFFFF",
+    "surface": "#F1F5F9",
+    "surfaceEdge": "#E2E8F0",
+    "grid": "rgba(15, 23, 42, 0.06)",
+    "border": "#CBD5E1",
+    "zoomBorder": "#2563EB"
+  },
+  "models": {
+    "openai/gpt-6-luna": "#10A37F",
+    "serpapi/naver-ai-overview": "#03C75A",
+    "anthropic/claude-haiku-5.5": "#D97757",
+    "google/gemini-3.5-flash-lite": "#2563EB",
+    "serpapi/google-ai-overview": "#EA4335",
+    "serpapi/naver-ai-mode": "#7C3AED"
+  }
+}
