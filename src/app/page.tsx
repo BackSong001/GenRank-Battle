@@ -1,10 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Loader2, MapPin, Search, Swords } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Crosshair, Loader2, MapPin, Search, Swords } from "lucide-react";
 import { BattleArena } from "@/components/BattleArena";
 import { HexMatchup } from "@/components/HexMatchup";
 import { ResultCard } from "@/components/ResultCard";
+import { TankArena } from "@/components/TankArena";
+import {
+  applyCustomUnitCounts,
+  rotateFactions,
+} from "@/lib/battle-builder";
 import type {
   BattlePayload,
   FeaturedQuestion,
@@ -12,9 +17,27 @@ import type {
   RegionSummary,
 } from "@/lib/genrank-types";
 
+type GameTab = "swarm" | "tank";
 type Phase = "pick" | "battle" | "result";
 
+const CUSTOM_UNITS_KEY = "genrank_custom_units_v1";
+
+function loadSavedUnitCounts(): Record<string, number> | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_UNITS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object") {
+      return parsed as Record<string, number>;
+    }
+  } catch {
+    // Ignore invalid storage entries
+  }
+  return null;
+}
+
 export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<GameTab>("swarm");
   const [lang, setLang] = useState<LanguageCode>("ko");
   const [region, setRegion] = useState<string>("");
   const [regions, setRegions] = useState<RegionSummary[]>([]);
@@ -31,9 +54,10 @@ export default function HomePage() {
 
   const [phase, setPhase] = useState<Phase>("pick");
   const [blindMode, setBlindMode] = useState(true);
+  const [rotationSteps, setRotationSteps] = useState(0);
   const [battleRunKey, setBattleRunKey] = useState(1);
 
-  const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
+  const [winnerIndices, setWinnerIndices] = useState<number[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const loadBattle = useCallback(
@@ -47,12 +71,20 @@ export default function HomePage() {
         const res = await fetch(
           `/api/battle/${encodeURIComponent(slug)}?lang=${targetLang}${regParam}`
         );
-        const data = await res.json();
+        const data = (await res.json()) as BattlePayload & { error?: string };
         if (!res.ok) {
           throw new Error(data.error || "배틀 데이터를 불러오지 못했습니다.");
         }
-        setBattle(data as BattlePayload);
-        setWinnerIndex(null);
+        const saved = loadSavedUnitCounts();
+        const factions = saved
+          ? applyCustomUnitCounts(data.factions, saved)
+          : data.factions;
+        setBattle({
+          ...data,
+          factions,
+          totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
+        });
+        setWinnerIndices([]);
         setPhase("pick");
       } catch (err) {
         setErrorMsg(
@@ -65,7 +97,6 @@ export default function HomePage() {
     []
   );
 
-  // Load featured questions & regions whenever language changes
   useEffect(() => {
     let cancelled = false;
 
@@ -105,6 +136,33 @@ export default function HomePage() {
     setLang(nextLang);
   };
 
+  const handleTabChange = (nextTab: GameTab) => {
+    setActiveTab(nextTab);
+    setWinnerIndices([]);
+    setPhase("pick");
+  };
+
+  const handleRotateClockwise = () => {
+    setRotationSteps((prev) => prev + 1);
+  };
+
+  const handleSaveUnitCounts = (countsByModelId: Record<string, number>) => {
+    try {
+      localStorage.setItem(CUSTOM_UNITS_KEY, JSON.stringify(countsByModelId));
+    } catch {
+      // Ignore storage errors
+    }
+    setBattle((prev) => {
+      if (!prev) return prev;
+      const factions = applyCustomUnitCounts(prev.factions, countsByModelId);
+      return {
+        ...prev,
+        factions,
+        totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
+      };
+    });
+  };
+
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchInput.trim();
@@ -129,19 +187,30 @@ export default function HomePage() {
     }
   };
 
-  const handleStartBattle = () => {
-    setWinnerIndex(null);
+  const handleStartSwarm = () => {
+    setWinnerIndices([]);
     setBattleRunKey((k) => k + 1);
     setPhase("battle");
   };
 
-  const handleFinishBattle = useCallback(
+  const handleFinishSwarm = useCallback(
     (winner: number, _finalCounts: number[], elapsed: number) => {
-      setWinnerIndex(winner);
+      setWinnerIndices([winner]);
       setElapsedSec(elapsed);
       setPhase("result");
     },
     []
+  );
+
+  const handleFinishArenaMode = useCallback((winners: number[], elapsed: number) => {
+    setWinnerIndices(winners);
+    setElapsedSec(elapsed);
+    setPhase("result");
+  }, []);
+
+  const activeSwarmFactions = useMemo(
+    () => (battle ? rotateFactions(battle.factions, rotationSteps) : []),
+    [battle, rotationSteps]
   );
 
   const hasEmptySearch = searchResults !== null && searchResults.length === 0;
@@ -186,6 +255,35 @@ export default function HomePage() {
           </div>
         </div>
       </header>
+
+      {/* 2 Game Mode Tabs */}
+      <nav
+        aria-label="게임 모드 선택"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+      >
+        {[
+          { id: "swarm" as const, label: "스웜 배틀", icon: Swords },
+          { id: "tank" as const, label: "탱크 개인전", icon: Crosshair },
+        ].map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              data-testid={`tab-${id}`}
+              onClick={() => handleTabChange(id)}
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition sm:text-sm ${
+                active
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Search & Featured Questions */}
       <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
@@ -293,37 +391,60 @@ export default function HomePage() {
           </div>
         )}
 
-        {!loadingBattle && battle && phase === "pick" && (
+        {/* Tab 1: Swarm Battle */}
+        {!loadingBattle && battle && activeTab === "swarm" && phase === "pick" && (
           <HexMatchup
             questionText={battle.question.text}
             factions={battle.factions}
+            rotationSteps={rotationSteps}
             blindMode={blindMode}
             onToggleBlind={() => setBlindMode((prev) => !prev)}
-            onStart={handleStartBattle}
-          />
-        )}
-
-        {!loadingBattle && battle && (phase === "battle" || phase === "result") && (
-          <BattleArena
-            factions={battle.factions}
-            battleRunKey={battleRunKey}
-            slug={battle.question.slug}
-            onFinish={handleFinishBattle}
-            onReplay={handleStartBattle}
-            onBackToMatchup={() => setPhase("pick")}
+            onRotateClockwise={handleRotateClockwise}
+            onSaveUnitCounts={handleSaveUnitCounts}
+            onStart={handleStartSwarm}
           />
         )}
 
         {!loadingBattle &&
           battle &&
+          activeTab === "swarm" &&
+          (phase === "battle" || phase === "result") && (
+            <BattleArena
+              factions={activeSwarmFactions}
+              battleRunKey={battleRunKey}
+              slug={battle.question.slug}
+              onFinish={handleFinishSwarm}
+              onReplay={handleStartSwarm}
+              onBackToMatchup={() => setPhase("pick")}
+            />
+          )}
+
+        {/* Tab 2: Tank Free-for-All */}
+        {!loadingBattle && battle && activeTab === "tank" && (
+          <TankArena
+            factions={battle.factions}
+            slug={battle.question.slug}
+            questionText={battle.question.text}
+            onFinish={handleFinishArenaMode}
+          />
+        )}
+
+        {/* Common Winner Result Card */}
+        {!loadingBattle &&
+          battle &&
           phase === "result" &&
-          winnerIndex !== null && (
+          winnerIndices.length > 0 && (
             <ResultCard
               questionText={battle.question.text}
-              factions={battle.factions}
-              winnerIndex={winnerIndex}
+              factions={
+                activeTab === "swarm" ? activeSwarmFactions : battle.factions
+              }
+              winnerIndices={winnerIndices}
               elapsedSec={elapsedSec}
-              onReplay={handleStartBattle}
+              onReplay={() => {
+                if (activeTab === "swarm") handleStartSwarm();
+                else setPhase("pick");
+              }}
               onBackToMatchup={() => setPhase("pick")}
             />
           )}
@@ -340,7 +461,7 @@ export default function HomePage() {
         >
           GenRank.com
         </a>{" "}
-        · 6 AI Search Results Swarm Battle
+        · 6 AI Search Results Battle Suite
         {battle?.source === "snapshot" && (
           <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
             오프라인 스냅샷 모드

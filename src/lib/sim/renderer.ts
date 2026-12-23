@@ -11,6 +11,7 @@ import {
   type SwarmSimulation,
 } from "./engine";
 import { drawBrandMark } from "./brand-canvas";
+import { drawWinnerBanner } from "./winner-banner";
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -256,37 +257,40 @@ export function renderSimulation(
   // Dramatic Highlight Overlay Banner inside Arena
   if (sim.highlight) {
     const h = sim.highlight;
-    const bannerY =
-      h.kind === "WINNER" ? ARENA_HEIGHT * 0.52 : ARENA_HEIGHT * 0.84;
+    if (h.kind === "WINNER" && sim.winnerTeam !== null && sim.factions[sim.winnerTeam]) {
+      const w = sim.factions[sim.winnerTeam];
+      drawWinnerBanner(ctx, ARENA_WIDTH, ARENA_HEIGHT, [w], w.topAnswer);
+    } else {
+      const bannerY = ARENA_HEIGHT * 0.84;
+      ctx.save();
+      drawRoundedRect(
+        ctx,
+        76,
+        bannerY - 40,
+        ARENA_WIDTH - 152,
+        h.subtext ? 82 : 58,
+        16
+      );
+      ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = h.color;
+      ctx.stroke();
 
-    ctx.save();
-    drawRoundedRect(
-      ctx,
-      76,
-      bannerY - 40,
-      ARENA_WIDTH - 152,
-      h.subtext ? 82 : 58,
-      16
-    );
-    ctx.fillStyle = "rgba(15, 23, 42, 0.92)";
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = h.color;
-    ctx.stroke();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 34px system-ui, -apple-system, sans-serif";
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(h.text, ARENA_WIDTH / 2, h.subtext ? bannerY - 12 : bannerY - 10);
 
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.font = "900 34px system-ui, -apple-system, sans-serif";
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(h.text, ARENA_WIDTH / 2, h.subtext ? bannerY - 12 : bannerY - 10);
-
-    if (h.subtext) {
-      ctx.font = "800 18px system-ui, sans-serif";
-      ctx.fillStyle = "#E2E8F0";
-      const clipped =
-        h.subtext.length > 34 ? `${h.subtext.slice(0, 34)}…` : h.subtext;
-      ctx.fillText(clipped, ARENA_WIDTH / 2, bannerY + 20);
+      if (h.subtext) {
+        ctx.font = "800 18px system-ui, sans-serif";
+        ctx.fillStyle = "#E2E8F0";
+        const clipped =
+          h.subtext.length > 34 ? `${h.subtext.slice(0, 34)}…` : h.subtext;
+        ctx.fillText(clipped, ARENA_WIDTH / 2, bannerY + 20);
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
 }

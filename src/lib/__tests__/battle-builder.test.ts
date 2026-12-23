@@ -1,31 +1,66 @@
 import { describe, expect, it } from "vitest";
 import featuredData from "@/data/featured-questions.json";
 import {
+  DEFAULT_UNIT_COUNT,
+  MAX_TOTAL_UNITS,
+  MIN_UNIT_COUNT,
+  applyCustomUnitCounts,
+  buildAggregateRankings,
   buildSixAiBattle,
   calculateUnitCount,
   resolveMatchup,
+  rotateFactions,
+  validateCustomUnitCounts,
 } from "../battle-builder";
 import type { GenRankQuestionResults } from "../genrank-types";
 
 describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
-  it("TC-SIM-01: calculates unit count from model weight formula", () => {
-    expect(calculateUnitCount(0.25)).toBe(50);
-    expect(calculateUnitCount(0.23)).toBe(48);
-    expect(calculateUnitCount(0.19)).toBe(43);
-    expect(calculateUnitCount(0.16)).toBe(39);
-    expect(calculateUnitCount(0.09)).toBe(31);
-    expect(calculateUnitCount(0.08)).toBe(30);
+  const snapshot = featuredData.fallbackSnapshot as unknown as GenRankQuestionResults;
 
-    const snapshot = featuredData.fallbackSnapshot as unknown as GenRankQuestionResults;
+  it("TC-SIM-01: defaults all 6 AIs to unified 40 units and supports custom limits", () => {
+    expect(calculateUnitCount()).toBe(DEFAULT_UNIT_COUNT);
+    expect(calculateUnitCount(3)).toBe(MIN_UNIT_COUNT);
+    expect(calculateUnitCount(55)).toBe(55);
+
     const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
     expect(payload.factions.length).toBe(6);
-    expect(payload.totalUnits).toBe(
-      payload.factions.reduce((acc, f) => acc + f.unitCount, 0)
+    for (const f of payload.factions) {
+      expect(f.unitCount).toBe(40);
+    }
+    expect(payload.totalUnits).toBe(240);
+
+    // Custom validation: reject < 10 and > 300
+    const underMin: Record<string, number> = {};
+    const overMax: Record<string, number> = {};
+    const validCustom: Record<string, number> = {};
+    payload.factions.forEach((f, idx) => {
+      underMin[f.modelId] = idx === 0 ? 5 : 40;
+      overMax[f.modelId] = 60;
+      validCustom[f.modelId] = idx === 0 ? 60 : 40;
+    });
+
+    expect(validateCustomUnitCounts(payload.factions, underMin).valid).toBe(false);
+    expect(validateCustomUnitCounts(payload.factions, overMax).total).toBeGreaterThan(
+      MAX_TOTAL_UNITS
     );
-    expect(payload.totalUnits).toBeGreaterThan(0);
+    expect(validateCustomUnitCounts(payload.factions, overMax).valid).toBe(false);
+    const updated = applyCustomUnitCounts(payload.factions, validCustom);
+    expect(updated[0].unitCount).toBe(60);
+    expect(updated[1].unitCount).toBe(40);
   });
 
-  it("TC-SIM-02: guarantees exact 2W-2L-1D symmetry for 6 factions", () => {
+  it("TC-SIM-02: guarantees exact 2W-2L-1D symmetry and rotation changes real matchups", () => {
+    const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
+    const firstId = payload.factions[0].modelId;
+    const beforeWins = payload.factions[0].winsAgainst.map(
+      (i) => payload.factions[i].modelId
+    );
+    const rotated = rotateFactions(payload.factions, 1);
+    // Slot 0 stays anchored while slots 1..5 rotate clockwise, producing different opponents
+    expect(rotated[0].modelId).toBe(firstId);
+    const afterWins = rotated[0].winsAgainst.map((i) => rotated[i].modelId);
+    expect(afterWins).not.toEqual(beforeWins);
+
     for (let a = 0; a < 6; a++) {
       let wins = 0;
       let loses = 0;
@@ -73,6 +108,18 @@ describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
         }
         expect({ wins, loses, draws }).toEqual(expected[n]);
       }
+    }
+  });
+
+  it("TC-SIM-06: aggregates unified Top 10 rankings with per-AI breakdown", () => {
+    const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
+    const ranking = buildAggregateRankings(payload.factions, 10);
+    expect(ranking.length).toBeGreaterThan(0);
+    expect(ranking.length).toBeLessThanOrEqual(10);
+    expect(ranking[0].rank).toBe(1);
+    expect(ranking[0].breakdown.length).toBe(ranking[0].mentionCount);
+    for (let i = 1; i < ranking.length; i++) {
+      expect(ranking[i - 1].totalScore).toBeGreaterThanOrEqual(ranking[i].totalScore);
     }
   });
 });

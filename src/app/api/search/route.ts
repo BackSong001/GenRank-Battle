@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GenRankApiError, isValidLanguage, searchQuestions } from "@/lib/genrank";
 
+export const runtime = "edge";
+
 export async function GET(request: NextRequest) {
   const q = (request.nextUrl.searchParams.get("q") ?? "").trim();
   const rawLang = request.nextUrl.searchParams.get("lang") ?? "ko";

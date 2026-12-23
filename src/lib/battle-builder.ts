@@ -34,13 +34,103 @@ const FALLBACK_COLORS = [
   "#A855F7",
 ];
 
+export const DEFAULT_UNIT_COUNT = 40;
+export const MIN_UNIT_COUNT = 10;
+export const MAX_TOTAL_UNITS = 300;
+
 /**
- * GenRank model weight -> initial swarm unit count.
- * Formula: 20 + Math.round(weight * 120)
+ * Unified default unit count (40 per AI).
+ * Optional custom count is clamped to >= MIN_UNIT_COUNT.
  */
-export function calculateUnitCount(weight: number): number {
-  const safeWeight = Number.isFinite(weight) && weight > 0 ? weight : 0.15;
-  return 20 + Math.round(safeWeight * 120);
+export function calculateUnitCount(customCount?: number): number {
+  if (typeof customCount === "number" && Number.isFinite(customCount)) {
+    return Math.max(MIN_UNIT_COUNT, Math.round(customCount));
+  }
+  return DEFAULT_UNIT_COUNT;
+}
+
+/**
+ * Rotate factions to genuinely change matchups while keeping index 0 anchored.
+ * Rotating all N positions together preserves cyclic distances (b - a mod N);
+ * anchoring slot 0 and shifting slots 1..N-1 produces a fresh matchup every click.
+ */
+export function rotateFactions(
+  factions: AiFaction[],
+  steps = 1
+): AiFaction[] {
+  const n = factions.length;
+  if (n <= 2) return factions;
+  const ringLen = n - 1;
+  const shift = ((steps % ringLen) + ringLen) % ringLen;
+  if (shift === 0) return factions;
+
+  const rest = factions.slice(1);
+  const rotatedRest = rest.map((_, i) => rest[(i - shift + ringLen) % ringLen]);
+  const rotated = [factions[0], ...rotatedRest];
+
+  return rotated.map((f, index) => {
+    const winsAgainst: number[] = [];
+    const losesAgainst: number[] = [];
+    const drawsAgainst: number[] = [];
+    for (let other = 0; other < n; other++) {
+      const outcome = resolveMatchup(index, other, n);
+      if (outcome === "win") winsAgainst.push(other);
+      else if (outcome === "lose") losesAgainst.push(other);
+      else if (outcome === "draw") drawsAgainst.push(other);
+    }
+    return { ...f, index, winsAgainst, losesAgainst, drawsAgainst };
+  });
+}
+
+/**
+ * Validate and normalize custom unit counts per faction.
+ * Guarantees each AI >= MIN_UNIT_COUNT and total <= MAX_TOTAL_UNITS.
+ */
+export function validateCustomUnitCounts(
+  factions: AiFaction[],
+  countsByModelId: Record<string, number>
+): { valid: boolean; total: number; counts: Record<string, number>; error: string | null } {
+  const counts: Record<string, number> = {};
+  let total = 0;
+  let hasUnderMin = false;
+
+  for (const f of factions) {
+    const raw = countsByModelId[f.modelId];
+    const val = Number.isFinite(raw) ? Math.round(raw) : DEFAULT_UNIT_COUNT;
+    if (val < MIN_UNIT_COUNT) hasUnderMin = true;
+    counts[f.modelId] = val;
+    total += val;
+  }
+
+  if (hasUnderMin) {
+    return {
+      valid: false,
+      total,
+      counts,
+      error: `각 AI 유닛 수는 최소 ${MIN_UNIT_COUNT}개 이상이어야 합니다.`,
+    };
+  }
+  if (total > MAX_TOTAL_UNITS) {
+    return {
+      valid: false,
+      total,
+      counts,
+      error: `전체 유닛 합계는 최대 ${MAX_TOTAL_UNITS}개까지만 가능합니다. (현재 ${total}개)`,
+    };
+  }
+  return { valid: true, total, counts, error: null };
+}
+
+export function applyCustomUnitCounts(
+  factions: AiFaction[],
+  countsByModelId: Record<string, number>
+): AiFaction[] {
+  const check = validateCustomUnitCounts(factions, countsByModelId);
+  if (!check.valid) return factions;
+  return factions.map((f) => ({
+    ...f,
+    unitCount: check.counts[f.modelId] ?? DEFAULT_UNIT_COUNT,
+  }));
 }
 
 /**
@@ -162,7 +252,7 @@ export function buildSixAiBattle(
       provider: model.provider,
       color: visual.color,
       weight: model.weight,
-      unitCount: calculateUnitCount(model.weight),
+      unitCount: calculateUnitCount(),
       topAnswer: extractTopAnswer(sortedEntities, resp.response_text),
       responseText: resp.response_text ?? "",
       entities: sortedEntities.slice(0, 10),
@@ -187,4 +277,97 @@ export function buildSixAiBattle(
     totalUnits,
     source,
   };
+}
+
+export interface AggregateBreakdownItem {
+  modelId: string;
+  modelName: string;
+  shortName: string;
+  color: string;
+  weight: number;
+  rank: number;
+  rankPoints: number;
+  contribution: number;
+}
+
+export interface AggregateRankingItem {
+  rank: number;
+  id: string;
+  name: string;
+  totalScore: number;
+  mentionCount: number;
+  totalModels: number;
+  breakdown: AggregateBreakdownItem[];
+}
+
+/**
+ * Aggregate all AI factions' ranked entities into a unified Top 10 leaderboard.
+ * Formula per AI mention: rankPoints = max(1, 11 - rank), contribution = rankPoints * weight.
+ */
+export function buildAggregateRankings(
+  factions: AiFaction[],
+  limit = 10
+): AggregateRankingItem[] {
+  const map = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      totalScore: number;
+      breakdown: AggregateBreakdownItem[];
+    }
+  >();
+
+  for (const faction of factions) {
+    const seenInModel = new Set<string>();
+    for (const ent of faction.entities) {
+      const key = (ent.slug || ent.id || ent.name).trim().toLowerCase();
+      if (!key || seenInModel.has(key)) continue;
+      seenInModel.add(key);
+
+      const rank = ent.rank && ent.rank > 0 ? ent.rank : 10;
+      const rankPoints = Math.max(1, 11 - rank);
+      const contribution = Number((rankPoints * faction.weight).toFixed(3));
+
+      const existing = map.get(key);
+      const entry: AggregateBreakdownItem = {
+        modelId: faction.modelId,
+        modelName: faction.name,
+        shortName: faction.shortName,
+        color: faction.color,
+        weight: faction.weight,
+        rank,
+        rankPoints,
+        contribution,
+      };
+
+      if (existing) {
+        existing.totalScore += contribution;
+        existing.breakdown.push(entry);
+      } else {
+        map.set(key, {
+          id: ent.id || key,
+          name: ent.name,
+          totalScore: contribution,
+          breakdown: [entry],
+        });
+      }
+    }
+  }
+
+  return Array.from(map.values())
+    .sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      return b.breakdown.length - a.breakdown.length;
+    })
+    .slice(0, limit)
+    .map((item, idx) => ({
+      rank: idx + 1,
+      id: item.id,
+      name: item.name,
+      totalScore: Number(item.totalScore.toFixed(2)),
+      mentionCount: item.breakdown.length,
+      totalModels: factions.length,
+      breakdown: item.breakdown.sort((a, b) => b.contribution - a.contribution),
+    }));
 }

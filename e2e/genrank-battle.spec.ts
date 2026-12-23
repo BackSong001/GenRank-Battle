@@ -58,9 +58,13 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
     await expect(page.getByTestId("question-chips")).toBeVisible();
     await expect(page.getByText("Source: GenRank.com").first()).toBeVisible();
 
-    // TC-WEB-02: Hex matchup inspection updates summary
+    // TC-WEB-02: Hex matchup has no 2W-2L-1D label, supports clockwise rotation & custom unit save
     await expect(page.getByTestId("matchup-summary")).toBeVisible();
+    await expect(page.getByText("2승 · 2패 · 1무")).toHaveCount(0);
     await expect(page.getByTestId("faction-card-0")).toBeVisible();
+    await page.getByTestId("rotate-matchup-btn").click();
+    await page.getByTestId("unit-input-0").fill("50");
+    await page.getByTestId("save-units-btn").click();
     await page.getByTestId("faction-card-2").click();
     await expect(page.getByTestId("start-battle-btn")).toContainText("배틀 시작!");
 
@@ -72,13 +76,22 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
     await expect(page.getByTestId("speed-toggle-btn")).toContainText("2x");
     await page.getByTestId("mute-toggle-btn").click();
 
-    // TC-WEB-04: Wait for winner ResultCard (with 2x speed, finishes well within 35s)
+    // TC-WEB-04: Wait for winner ResultCard and confirm it does NOT reset/restart
     await expect(page.getByTestId("result-card")).toBeVisible({ timeout: 35_000 });
+    const winnerText = await page.getByTestId("result-card").innerText();
+    await page.waitForTimeout(1200);
+    await expect(page.getByTestId("result-card")).toBeVisible();
+    expect(await page.getByTestId("result-card").innerText()).toBe(winnerText);
     await expect(page.getByTestId("result-card")).toContainText("Source: GenRank.com");
 
-    // TC-WEB-05: Expand other AIs comparison accordion
+    // TC-WEB-05: Expand other AIs comparison tab and unified Top 10 aggregate ranking tab
     await page.getByTestId("compare-others-btn").click();
     await expect(page.getByTestId("other-ai-list")).toBeVisible();
+    await page.getByTestId("aggregate-ranking-btn").click();
+    await expect(page.getByTestId("aggregate-ranking-list")).toBeVisible();
+    await page.getByTestId("agg-row-1").click();
+    await expect(page.getByTestId("agg-detail-1")).toBeVisible();
+    await expect(page.getByTestId("agg-detail-1")).toContainText("산출 근거");
 
     expect(consoleErrors).toEqual([]);
   });
@@ -109,5 +122,14 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
       return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 2;
     });
     expect(overflow).toBe(true);
+  });
+
+  test("TC-WEB-09: tank FFA tab renders cleanly", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByTestId("tab-tank").click();
+    await expect(page.getByTestId("tank-canvas")).toBeVisible();
+    await expect(page.getByTestId("tank-hp-grid")).toBeVisible();
   });
 });
