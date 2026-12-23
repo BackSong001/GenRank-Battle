@@ -278,3 +278,96 @@ export function buildSixAiBattle(
     source,
   };
 }
+
+export interface AggregateBreakdownItem {
+  modelId: string;
+  modelName: string;
+  shortName: string;
+  color: string;
+  weight: number;
+  rank: number;
+  rankPoints: number;
+  contribution: number;
+}
+
+export interface AggregateRankingItem {
+  rank: number;
+  id: string;
+  name: string;
+  totalScore: number;
+  mentionCount: number;
+  totalModels: number;
+  breakdown: AggregateBreakdownItem[];
+}
+
+/**
+ * Aggregate all AI factions' ranked entities into a unified Top 10 leaderboard.
+ * Formula per AI mention: rankPoints = max(1, 11 - rank), contribution = rankPoints * weight.
+ */
+export function buildAggregateRankings(
+  factions: AiFaction[],
+  limit = 10
+): AggregateRankingItem[] {
+  const map = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      totalScore: number;
+      breakdown: AggregateBreakdownItem[];
+    }
+  >();
+
+  for (const faction of factions) {
+    const seenInModel = new Set<string>();
+    for (const ent of faction.entities) {
+      const key = (ent.slug || ent.id || ent.name).trim().toLowerCase();
+      if (!key || seenInModel.has(key)) continue;
+      seenInModel.add(key);
+
+      const rank = ent.rank && ent.rank > 0 ? ent.rank : 10;
+      const rankPoints = Math.max(1, 11 - rank);
+      const contribution = Number((rankPoints * faction.weight).toFixed(3));
+
+      const existing = map.get(key);
+      const entry: AggregateBreakdownItem = {
+        modelId: faction.modelId,
+        modelName: faction.name,
+        shortName: faction.shortName,
+        color: faction.color,
+        weight: faction.weight,
+        rank,
+        rankPoints,
+        contribution,
+      };
+
+      if (existing) {
+        existing.totalScore += contribution;
+        existing.breakdown.push(entry);
+      } else {
+        map.set(key, {
+          id: ent.id || key,
+          name: ent.name,
+          totalScore: contribution,
+          breakdown: [entry],
+        });
+      }
+    }
+  }
+
+  return Array.from(map.values())
+    .sort((a, b) => {
+      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      return b.breakdown.length - a.breakdown.length;
+    })
+    .slice(0, limit)
+    .map((item, idx) => ({
+      rank: idx + 1,
+      id: item.id,
+      name: item.name,
+      totalScore: Number(item.totalScore.toFixed(2)),
+      mentionCount: item.breakdown.length,
+      totalModels: factions.length,
+      breakdown: item.breakdown.sort((a, b) => b.contribution - a.contribution),
+    }));
+}

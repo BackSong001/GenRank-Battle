@@ -84,9 +84,14 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
     expect(await page.getByTestId("result-card").innerText()).toBe(winnerText);
     await expect(page.getByTestId("result-card")).toContainText("Source: GenRank.com");
 
-    // TC-WEB-05: Expand other AIs comparison accordion
+    // TC-WEB-05: Expand other AIs comparison tab and unified Top 10 aggregate ranking tab
     await page.getByTestId("compare-others-btn").click();
     await expect(page.getByTestId("other-ai-list")).toBeVisible();
+    await page.getByTestId("aggregate-ranking-btn").click();
+    await expect(page.getByTestId("aggregate-ranking-list")).toBeVisible();
+    await page.getByTestId("agg-row-1").click();
+    await expect(page.getByTestId("agg-detail-1")).toBeVisible();
+    await expect(page.getByTestId("agg-detail-1")).toContainText("산출 근거");
 
     expect(consoleErrors).toEqual([]);
   });

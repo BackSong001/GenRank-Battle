@@ -5,6 +5,7 @@ import {
   MAX_TOTAL_UNITS,
   MIN_UNIT_COUNT,
   applyCustomUnitCounts,
+  buildAggregateRankings,
   buildSixAiBattle,
   calculateUnitCount,
   resolveMatchup,
@@ -107,6 +108,18 @@ describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
         }
         expect({ wins, loses, draws }).toEqual(expected[n]);
       }
+    }
+  });
+
+  it("TC-SIM-06: aggregates unified Top 10 rankings with per-AI breakdown", () => {
+    const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
+    const ranking = buildAggregateRankings(payload.factions, 10);
+    expect(ranking.length).toBeGreaterThan(0);
+    expect(ranking.length).toBeLessThanOrEqual(10);
+    expect(ranking[0].rank).toBe(1);
+    expect(ranking[0].breakdown.length).toBe(ranking[0].mentionCount);
+    for (let i = 1; i < ranking.length; i++) {
+      expect(ranking[i - 1].totalScore).toBeGreaterThanOrEqual(ranking[i].totalScore);
     }
   });
 });
