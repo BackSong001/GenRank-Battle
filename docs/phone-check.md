@@ -1,7 +1,9 @@
 # 모바일 배치·디자인·SSR 실측 보고서 (`docs/phone-check.md`)
 
-실측 스크립트: [e2e/phone-audit.mjs](../e2e/phone-audit.mjs)  
+실측 스크립트: [e2e/phone-audit.mjs](../e2e/phone-audit.mjs), [e2e/capture-screens.mjs](../e2e/capture-screens.mjs)  
 디자인 토큰: [src/app/globals.css](../src/app/globals.css), [src/data/colors.json](../src/data/colors.json)
+
+![모바일 390x844 실측 화면 4종 (홈, 스웜 배틀, 결과 카드, 질문 요약)](./screens.png)
 
 ## 1. 색·글꼴·여백 규칙
 

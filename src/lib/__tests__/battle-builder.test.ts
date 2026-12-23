@@ -145,4 +145,20 @@ describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
       "https://www.genrank.com/en-us/q/coffee-chains"
     );
   });
+
+  it("TC-SIM-08: generates valid RFC 5545 .ics calendar payload for next-week rematch", async () => {
+    const { buildWeeklyRematchIcs } = await import("../calendar");
+    const ics = buildWeeklyRematchIcs({
+      questionText: "치킨 프랜차이즈 순위 알려줘",
+      slug: "restaurant-brands-best-general",
+      weekStart: "2026-12-20",
+      winnerAnswer: "BBQ",
+      lang: "ko",
+    });
+    expect(ics).toContain("BEGIN:VCALENDAR");
+    expect(ics).toContain("DTSTART:20261227T030000Z");
+    expect(ics).toContain("BBQ");
+    expect(ics).toContain("Source: GenRank.com");
+    expect(ics).toContain("END:VCALENDAR");
+  });
 });

@@ -1,29 +1,30 @@
 # GenRank Battle (젠랭크 배틀)
 
-**누가 언제:** 모임·회식·구매 직전, 단톡방에서 메뉴나 브랜드 결정을 못 내릴 때. 6개 AI(GPT-6, Naver AI, Claude, Gemini, Google AI, Naver Tab)의 서로 다른 검색 결과를 실측 데이터로 비교하고, 물리 배틀로 10초 만에 최후의 1픽을 정해 단톡방에 공유하는 순간에 씁니다.
+**누가 언제:** 모임·회식·구매 직전, 단톡방에서 메뉴나 브랜드 결정을 못 내릴 때. 6개 AI(GPT-6, Naver AI, Claude, Gemini, Google AI, Naver Tab)의 검색 결과를 물리 배틀로 10초 만에 결판 내고, **9:16 세로 쇼츠 영상(`WebM`)**이나 **단톡방 공유 링크(`/q/[slug]`)·네이버 지도/검색**으로 바로 이어지는 순간에 씁니다.
 
 - **배포 주소:** https://genrank-battle.pages.dev
 - **저장소:** https://github.com/BackSong001/GenRank-Battle
 - **출처:** Source: GenRank.com
 
----
-
-## 기존 AI 비교 서비스와 다른 점
-
-- **실측 데이터 분석 + 물리 배틀 결합:** 단순 순위표가 아니라 GenRank.com API v2 응답에서 직접 계산한 **1순위 답안 분열도**, **단독 추천(소수 의견)**, **인용 출처 분포**를 근거 수치와 함께 보여 주고, 6개 AI를 스웜 배틀·탱크 개인전으로 겨룹니다.
-- **첫 화면 즉시 실행 & 재방문 계기:** 홈(`/`)이 서버 렌더링(SSR)으로 기본 질문·측정 주·6개 AI 상성표·데이터 분석을 첫 HTML에 바로 띄워 대기 없이 시작합니다. 완료한 배틀은 브라우저(`localStorage`)에 저장되어, 다음 주 새 측정 주(`week_start`)가 나오면 **"새 측정 주!"** 배지와 함께 이전 승자와 재대결할 수 있습니다.
-- **결과 다음 한 걸음:** 배틀 종료 시 **통합 1위와 배틀 승자 일치/이변 여부**를 알려 주고, 승자 답안을 **네이버 검색**·**네이버 지도**에서 바로 열거나 **단톡방 공유 링크(`/q/[slug]`)** 복사, **9:16 WebM 쇼츠 녹화**로 이어집니다.
+![모바일 390x844 실측 화면 4종 (홈, 스웜 배틀, 결과 카드, 질문 요약)](./docs/screens.png)
 
 ---
 
-## 데이터에서 찾아 보여 주는 것 (`analyzeBattleInsights`)
+## 기존 AI 비교·순위표 서비스와 다른 점
 
-`src/lib/battle-builder.ts`의 `analyzeBattleInsights()`와 `src/components/DataInsightsCard.tsx`가 실시간 API 응답을 집계해 화면에 표시합니다.
+- **물리 배틀 + 9:16 쇼츠 녹화 + 즉시 실행 도구:** 표·차트·챗봇 대신 6개 AI의 실제 검색 결과를 HTML5 Canvas 2D 물리 엔진(스웜 배틀·탱크 개인전)에 넣고, `canvas.captureStream` 기반 **9:16 세로 영상(`WebM`)** 녹화와 Web Audio 효과음을 브라우저 안에서 바로 실행합니다.
+- **첫 화면 즉시 실행 & 매주 재방문 계기:** 홈(`/`)이 서버 렌더링(SSR)으로 기본 질문·측정 주(`week_start`)·참전 데이터·선두 후보 바로 실행 버튼을 첫 HTML에 바로 띄웁니다. 완료한 배틀은 `localStorage`에 저장되며, **`다음 주 재대결 캘린더(.ics)`**(`src/lib/calendar.ts`)로 다음 측정 주 알림을 기기 캘린더에 등록하고 새 측정 주가 나오면 `"새 측정 주!"` 배지로 재대결할 수 있습니다.
+- **결과 다음 한 걸음:** 배틀 종료 시(및 첫 화면·`/q/[slug]`에서) 승자 답안을 **네이버 검색**, **네이버 지도**에서 바로 열고, 모바일 `navigator.share` / 클립보드 **단톡방 공유**, **다음 주 재대결 `.ics` 등록**, **9:16 쇼츠 녹화**로 끊김 없이 이어집니다.
 
-- **1순위 답안 분열:** 6개 AI가 만장일치인지, 몇 개의 서로 다른 1위 답안으로 갈렸는지와 최다 합의율(%)을 계산합니다.
-- **단독 추천(소수 의견):** 전체 추천 후보 중 **단 1개 AI만 언급한 답안**과 해당 AI·순위를 뽑아 합의 순위만 볼 때 놓치는 선택지를 드러냅니다. (전원 공통 추천 개수도 함께 표기)
-- **인용 출처 분포:** 총 인용 건수, 출처 링크가 0건인 AI 수, 가장 많이 인용된 도메인을 집계합니다.
-- **통합 1위 vs 배틀 승자 비교:** 결과 카드에서 가중치 합산 통합 1위(`(11 - rank) × weight`)가 배틀에서도 우승했는지, 이변이 일어났는지 비교합니다.
+---
+
+## 이번 주 참전 데이터 (`analyzeBattleInsights` & `DataInsightsCard`)
+
+`src/lib/battle-builder.ts`의 `analyzeBattleInsights()`와 `src/components/DataInsightsCard.tsx`가 실시간 API 응답에서 직접 계산해 화면에 표시합니다.
+
+- **단독 히든픽 후보:** 전체 추천 후보 중 단 1개 AI만 지목한 숨은 선택지와 해당 AI·순위를 뽑아 배틀 이변 시 등장할 수 있는 후보를 보여 줍니다.
+- **인용 출처 검증:** 총 인용 건수, 출처 링크 없이 답한 AI 수, 최다 인용 도메인을 집계합니다.
+- **통합 1위 vs 배틀 승자 비교:** 결과 카드에서 가중치 합산 통합 1위(`(11 - rank) × weight`)가 우승했는지 이변이 일어났는지 표시합니다.
 
 ---
 
@@ -31,13 +32,13 @@
 
 ### 1. 스웜 배틀 (`src/lib/sim/engine.ts`)
 - HTML5 Canvas 2D Spatial Hash Grid 엔진에서 6개 AI 브랜드 아이콘 유닛이 충돌하고 상대를 전향시킵니다.
-- **대칭 육각 상성 & 시계방향 회전 (`rotateFactions`):** 0번 슬롯을 고정한 채 `1~5`번 슬롯만 시계방향 회전시켜 매 클릭마다 실제 상성 대진을 바꿉니다.
+- **시계방향 회전 (`rotateFactions`):** 0번 슬롯을 고정한 채 `1~5`번 슬롯만 회전해 매 클릭마다 실제 상성 대진을 바꿉니다.
 - **커스텀 유닛 수:** 기본 전원 40개 통일이며 최소 10개, 총합 최대 300개 범위에서 조정해 `localStorage`에 저장합니다.
-- **하이라이트 연출:** 1유닛 남음(`ONLY 1 LEFT!` 줌인+슬로우모션), 전멸(`NO [AI] LEFT`), 최후 2팀 3유닛 이하(`FINAL FINISH!`), **15초 `SUDDEN DEATH!`**(빨간 가벽이 초당 `15px`씩 최대 `22%` 축소 + 동시 줌인), 맞은편 무승부 물리 타이브레이커.
+- **하이라이트 연출:** `ONLY 1 LEFT!` 줌인+슬로우모션, `NO [AI] LEFT` 배너, `FINAL FINISH!`, **15초 `SUDDEN DEATH!`**(빨간 가벽이 초당 `15px`씩 최대 `22%` 축소 + 동시 줌인), 맞은편 무승부 물리 타이브레이커.
 
 ### 2. 탱크 개인전 (`src/lib/sim/tank-engine.ts`)
 - 6개 AI 탱크가 장애물 3개와 도탄(리코셰) 총알, 체력바, 피격 흔들림(trauma shake), 실시간 hit-stop으로 겨루는 최후의 생존전입니다.
-- 종료 시 탱크와 남은 총알을 즉시 정지하며, 동시 KO 시 `winnerTeams`로 공동 승리를 표시합니다.
+- 종료 즉시 탱크와 총알을 정지하며, 동시 KO 시 `winnerTeams`로 공동 승리를 표시합니다.
 
 ---
 
@@ -47,26 +48,26 @@
 
 | 내부 경로 | 호출하는 GenRank.com API v2 | 화면에서의 쓰임 |
 | --- | --- | --- |
-| `/` (SSR), `/q/[slug]` (SSR) | `GET /questions/{slug}/results?language={lang}&region_id={region}`<br>`GET /models?language={lang}`<br>`GET /regions?language={lang}` | 첫 HTML 본문, 측정 주(`week_start`), 데이터 분석, 6개 AI 답변, 통합 Top 10, GenRank 원본 질문 링크 |
+| `/` (SSR), `/q/[slug]` (SSR) | `GET /questions/{slug}/results?language={lang}&region_id={region}`<br>`GET /models?language={lang}`<br>`GET /regions?language={lang}` | 첫 HTML 본문, `측정 주: YYYY-MM-DD`, 참전 데이터, 6개 AI 답변, 통합 Top 10, GenRank 원본 질문 링크 |
 | `GET /api/featured?lang=` | 로컬 시드(`src/data/featured-questions.json`) | 언어별(`ko`/`en`/`ja`) 추천 질문 칩 |
 | `GET /api/regions?lang=` | `GET /regions?language={lang}` | 지역 필터 드롭다운 (최대 60개) |
 | `GET /api/search?q=&lang=&region=` | `GET /categories?language={lang}&q={q}&limit=5`<br>`GET /categories/{key}/questions?language={lang}&region_id={region}&limit=6` | 키워드 검색 결과 질문 칩 (최대 12개) |
 | `GET /api/battle/[slug]?lang=&region=` | `GET /questions/{slug}/results`, `GET /models` | 배틀 데이터 전환 및 캐시 조회 |
 
-- **캐싱 & 주간 갱신 (`src/lib/genrank.ts`):** `ETag`/`If-None-Match` + 1시간 TTL 인메모리 캐시로 재사용하며, 만료 시 새 측정 주 응답을 자동으로 갱신합니다.
-- **GenRank.com 원본 링크 & 측정 주:** 헤더, 데이터 분석 카드, 질문별 디렉터리, 결과 카드, 푸터 및 `/q/[slug]` 모두에 `측정 주: YYYY-MM-DD`와 해당 질문의 직접 링크(`https://www.genrank.com/{ko-kr|en-us|ja-jp}/q/{slug}`)를 첫 HTML에 포함합니다.
+- **캐싱 & 주간 갱신 (`src/lib/genrank.ts`):** `ETag`/`If-None-Match` + 1시간 TTL 캐시로 재사용하며 만료 시 새 측정 주 응답을 다시 읽습니다.
+- **GenRank.com 원본 링크 & 측정 주:** 헤더, 참전 데이터 카드, 질문별 디렉터리, 결과 카드, 푸터 및 `/q/[slug]` 모두에 `측정 주: YYYY-MM-DD`와 해당 질문 직접 링크(`https://www.genrank.com/{ko-kr|en-us|ja-jp}/q/{slug}`)를 첫 HTML에 포함합니다.
 - **검색 노출:** `/robots.txt`, `/sitemap.xml`, 동적 `1200×630` PNG `/opengraph-image` 및 `/q/[slug]/opengraph-image`, 질문별 `generateMetadata`(`title`, `description`, `openGraph`)를 제공합니다.
 
 ---
 
-## 디자인과 만듦새, 예외 처리
+## 디자인·모바일 실측 및 예외 처리
 
-- **디자인 규칙 & 모바일 실측:** 라이트 종이 톤(`#F8FAFC`), 먹색 글자(`#0F172A`, 명암비 17.8:1), 브랜드 벡터 아이콘, 최소 `44px` 터치 영역. `360×800`, `390×844`, `430×932` 실측 가로 넘침 `0px` 결과는 [docs/phone-check.md](./docs/phone-check.md)에 기록했습니다.
-- **예외 처리 4종 화면 안내 (`BattleApp.tsx`, `genrank.ts`):**
-  - 느린 응답(서버 10초 / 클라이언트 12초 타임아웃) → 오류 배너 + `다시 시도` 버튼
-  - 한도 초과(`429`) / 서버 오류(`5xx`) → `stale` 캐시 자동 복구, 캐시 없을 시 오류 배너 + `다시 시도`
-  - 빈 검색 결과 → 안내 문구 표시 후 추천 검색어 유지 (2글자 미만 검색 안내 포함)
-  - API 키 미설정/오프라인 → 기본 질문 스냅샷 폴백 + 하단 `"오프라인 스냅샷 모드"` 표기
+- **디자인 & 모바일 시각 증빙:** 라이트 종이 톤(`#F8FAFC`), 먹색 글자(`#0F172A`, 명암비 17.8:1), 브랜드 벡터 아이콘, 최소 `44px` 터치 영역. `360×800`, `390×844`, `430×932` 실측 가로 넘침 `0px` 표는 [docs/phone-check.md](./docs/phone-check.md), 4화면 모바일 캡처는 [docs/screens.png](./docs/screens.png)에 있습니다.
+- **화면 오류 안내 코드 위치 (`src/components/BattleApp.tsx`, `src/lib/genrank.ts`):**
+  - `formatApiError(status, fallback)`: `429` 한도 초과, `503`/`504` 응답 지연·연결 오류 문구 분기
+  - `AbortSignal.timeout(10_000)`(서버) / `AbortSignal.timeout(12_000)`(클라이언트) + `data-testid="api-error-banner"` 오류 배너 및 `다시 시도` 버튼
+  - `data-testid="empty-search-notice"`: 빈 검색 결과 안내 후 추천 질문 칩 유지
+  - `429`/`5xx` 시 기존 캐시 `stale` 복구, API 키 미설정/오프라인 시 기본 질문 스냅샷 폴백(`오프라인 스냅샷 모드` 표시)
 
 ---
 
@@ -77,19 +78,20 @@ npm install
 cp .env.example .env
 # .env에 GENRANKAPI_KEY=grk_... 입력
 
-npm run dev            # 로컬 개발 서버 (http://localhost:3000)
-npm test               # Vitest 단위 테스트 (9개 통과)
-npm run test:e2e       # Playwright E2E 테스트 (8개 통과)
-node e2e/phone-audit.mjs # 모바일 3종 폭 + 첫 HTML SSR 실측
-npm run lint           # ESLint 검사
-npm run build          # 프로덕션 빌드 및 타입 체크
+npm run dev               # 로컬 개발 서버 (http://localhost:3000)
+npm test                  # Vitest 단위 테스트 (10개 통과)
+npm run test:e2e          # Playwright E2E 테스트 (8개 통과)
+node e2e/phone-audit.mjs  # 모바일 3종 폭 + 첫 HTML SSR 실측
+node e2e/capture-screens.mjs # docs/screens.png 4화면 모바일 시트 생성
+npm run lint              # ESLint 검사
+npm run build             # 프로덕션 빌드 및 타입 체크
 ```
 
 ---
 
 ## 쓴 도구 및 출처
 
-- **Antigravity (Google DeepMind) — Gemini:** 기획 검토, 코드 구현·리팩터링, 단위/E2E/모바일 실측 스크립트 작성, 시연 영상 녹화·합성 스크립트 작성
+- **Antigravity (Google DeepMind) — Gemini:** 기획 검토, 코드 구현·리팩터링, 단위/E2E/모바일 실측·캡처 스크립트 작성, 시연 영상 녹화·합성 스크립트 작성
 - **GenRank.com API v2:** 6개 AI 모델(`GPT-6 Luna`, `Naver AI Briefing`, `Claude Haiku 5.5`, `Gemini 3.5 Flash-Lite`, `Google AI Overviews`, `Naver AI Tab`)의 실제 검색 결과, 모델 가중치, 추천 엔티티 순위 및 인용 출처 데이터
 - **라이브러리:** Next.js 15, React 19, TypeScript, Tailwind CSS 4, lucide-react, HTML5 Canvas 2D, Web Audio API, Vitest, Playwright
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, Swords } from "lucide-react";
+import { ArrowLeft, ExternalLink, MapPin, Search, Swords } from "lucide-react";
 import { BrandIcon } from "@/components/BrandIcon";
 import { DataInsightsCard } from "@/components/DataInsightsCard";
 import {
@@ -64,6 +64,7 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
   }
 
   const aggregateTop10 = buildAggregateRankings(battle.factions, 10);
+  const topCandidate = aggregateTop10[0]?.name ?? battle.factions[0]?.topAnswer ?? "";
   const genrankUrl = getGenRankQuestionUrl(battle.question.slug, lang);
   const playUrl = `/?q=${encodeURIComponent(battle.question.slug)}&lang=${lang}${
     region ? `&region=${encodeURIComponent(region)}` : ""
@@ -103,16 +104,38 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
         <div className="flex flex-wrap gap-2">
           <Link
             href={playUrl}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-black text-white transition hover:bg-slate-800"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-black text-white transition hover:bg-slate-800"
           >
             <Swords className="h-4 w-4" />
             이 질문으로 배틀 시작하기
           </Link>
+          {topCandidate && (
+            <>
+              <a
+                href={`https://search.naver.com/search.naver?query=${encodeURIComponent(topCandidate)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+              >
+                <Search className="h-4 w-4" />
+                &lsquo;{topCandidate}&rsquo; 네이버 검색
+              </a>
+              <a
+                href={`https://map.naver.com/p/search/${encodeURIComponent(topCandidate)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+              >
+                <MapPin className="h-4 w-4" />
+                네이버 지도
+              </a>
+            </>
+          )}
           <a
             href={genrankUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
           >
             <ExternalLink className="h-4 w-4" />
             GenRank.com 원본 질문

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  CalendarPlus,
   ChevronDown,
   ChevronUp,
   ExternalLink,
@@ -19,6 +20,7 @@ import {
   buildAggregateRankings,
   getGenRankQuestionUrl,
 } from "@/lib/battle-builder";
+import { downloadWeeklyRematchIcs } from "@/lib/calendar";
 import type { AiFaction, LanguageCode } from "@/lib/genrank-types";
 import { BrandIcon } from "./BrandIcon";
 
@@ -88,12 +90,31 @@ export function ResultCard({
       : "https://genrank-battle.pages.dev";
     const text = `[GenRank Battle] "${questionText}"\n${isJoint ? "공동 승자" : "최후 승자"}: ${winnerText}\n자세히 보기: ${shareUrl}\nSource: GenRank.com`;
     try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: `GenRank Battle — ${questionText}`,
+          text,
+          url: shareUrl,
+        });
+        return;
+      }
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Ignore clipboard permission errors
+      // Ignore user cancel or clipboard permission errors
     }
+  };
+
+  const handleDownloadRematchCalendar = () => {
+    if (!slug || !weekStart) return;
+    downloadWeeklyRematchIcs({
+      questionText,
+      slug,
+      weekStart,
+      winnerAnswer: primaryWinner.topAnswer,
+      lang,
+    });
   };
 
   return (
@@ -235,26 +256,37 @@ export function ResultCard({
         </div>
       )}
 
-      {/* Next-Step Action Links (Search & Map for Winner Answer) */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Next-Step Action Links (Search, Map & Next Week Calendar Rematch) */}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <a
           href={`https://search.naver.com/search.naver?query=${encodeURIComponent(primaryWinner.topAnswer)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 sm:text-sm"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100"
         >
-          <Search className="h-4 w-4 text-slate-600" />
+          <Search className="h-4 w-4 shrink-0 text-slate-600" />
           &lsquo;{primaryWinner.topAnswer}&rsquo; 바로 검색
         </a>
         <a
           href={`https://map.naver.com/p/search/${encodeURIComponent(primaryWinner.topAnswer)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 sm:text-sm"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100"
         >
-          <MapPin className="h-4 w-4 text-slate-600" />
+          <MapPin className="h-4 w-4 shrink-0 text-slate-600" />
           지도에서 바로 찾기
         </a>
+        {slug && weekStart && (
+          <button
+            type="button"
+            data-testid="rematch-ics-btn"
+            onClick={handleDownloadRematchCalendar}
+            className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-100"
+          >
+            <CalendarPlus className="h-4 w-4 shrink-0 text-blue-700" />
+            다음 주 재대결 알림(.ics)
+          </button>
+        )}
       </div>
 
       {/* Action Buttons */}

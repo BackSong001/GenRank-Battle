@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  CalendarPlus,
   Clock,
   Crosshair,
   ExternalLink,
@@ -23,6 +24,7 @@ import {
   getGenRankQuestionUrl,
   rotateFactions,
 } from "@/lib/battle-builder";
+import { downloadWeeklyRematchIcs } from "@/lib/calendar";
 import type {
   BattlePayload,
   FeaturedQuestion,
@@ -388,7 +390,7 @@ export function BattleApp({
               GenRank Battle
             </h1>
             <p className="text-xs font-medium text-slate-600">
-              모임·구매 직전 선택이 갈릴 때 — 6개 AI 검색 결과를 배틀로 붙여 단 1개 답을 고릅니다
+              모임·구매 직전 선택이 갈릴 때 — 6개 AI 물리 배틀로 1픽을 정하고 9:16 쇼츠·단톡방 링크로 바로 공유합니다
             </p>
           </div>
         </div>
@@ -641,20 +643,38 @@ export function BattleApp({
         />
 
         {/* Local Battle History & Weekly Re-check Trigger */}
-        {history.length > 0 && (
-          <section
-            data-testid="battle-history-section"
-            className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-          >
-            <div className="flex items-center justify-between gap-2">
+        <section
+          data-testid="battle-history-section"
+          className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
               <h2 className="flex items-center gap-1.5 text-sm font-black text-slate-900">
                 <History className="h-4 w-4 text-slate-600" />
-                내 최근 배틀 기록 (새 측정 주 재대결)
+                매주 새 측정 주 재대결 &amp; 내 배틀 기록
               </h2>
-              <span className="text-[11px] text-slate-500">
-                매주 새 측정 주가 나오면 이전 승자와 다시 겨룰 수 있습니다
-              </span>
+              <p className="text-xs text-slate-500">
+                GenRank는 매주 새 측정 주 데이터를 갱신합니다. 캘린더(.ics)에 넣어두면 다음 주 새 결과로 다시 붙을 수 있습니다.
+              </p>
             </div>
+            <button
+              type="button"
+              data-testid="home-rematch-ics-btn"
+              onClick={() =>
+                downloadWeeklyRematchIcs({
+                  questionText: battle.question.text,
+                  slug: battle.question.slug,
+                  weekStart: battle.question.weekStart,
+                  lang,
+                })
+              }
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100"
+            >
+              <CalendarPlus className="h-4 w-4" />
+              다음 주 재대결 캘린더(.ics)
+            </button>
+          </div>
+          {history.length > 0 && (
             <div className="grid gap-2 sm:grid-cols-2">
               {history.map((item) => {
                 const isUpdatedWeek =
@@ -682,14 +702,14 @@ export function BattleApp({
                       <strong>{item.winnerShortName}</strong> ({item.winnerTopAnswer})
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      측정 주 {item.weekStart} · {item.playedAt}
+                      {`측정 주 ${item.weekStart} · ${item.playedAt}`}
                     </p>
                   </button>
                 );
               })}
             </div>
-          </section>
-        )}
+          )}
+        </section>
       </main>
 
       {/* Featured Questions Directory (SSR crawlable links to /q/[slug] & GenRank.com) */}
