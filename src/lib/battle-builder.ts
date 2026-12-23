@@ -388,3 +388,136 @@ export function buildAggregateRankings(
       breakdown: item.breakdown.sort((a, b) => b.contribution - a.contribution),
     }));
 }
+
+export interface TopPickGroup {
+  answer: string;
+  count: number;
+  models: string[];
+}
+
+export interface SoloEntityPick {
+  name: string;
+  modelShortName: string;
+  rank: number;
+}
+
+export interface BattleDataInsights {
+  totalModels: number;
+  distinctTopAnswers: number;
+  topPickGroups: TopPickGroup[];
+  consensusRatio: number;
+  totalUniqueEntities: number;
+  sharedByAllCount: number;
+  soloEntityCount: number;
+  soloEntities: SoloEntityPick[];
+  totalCitations: number;
+  modelsWithoutCitations: number;
+  topCitedDomains: { domain: string; count: number }[];
+  consensusTop1: AggregateRankingItem | null;
+}
+
+/**
+ * Compute concrete, verifiable facts directly from the 6-AI GenRank API response:
+ * top-1 split, unanimous overlap, solo (single-AI) picks, and citation domain concentration.
+ */
+export function analyzeBattleInsights(factions: AiFaction[]): BattleDataInsights {
+  const totalModels = factions.length;
+
+  // 1. Top-1 answer split
+  const topMap = new Map<string, { answer: string; models: string[] }>();
+  for (const f of factions) {
+    const label = f.topAnswer.trim();
+    const key = label.toLowerCase();
+    const existing = topMap.get(key);
+    if (existing) {
+      existing.models.push(f.shortName);
+    } else {
+      topMap.set(key, { answer: label, models: [f.shortName] });
+    }
+  }
+  const topPickGroups: TopPickGroup[] = Array.from(topMap.values())
+    .map((g) => ({ answer: g.answer, count: g.models.length, models: g.models }))
+    .sort((a, b) => b.count - a.count);
+
+  const highestTopCount = topPickGroups[0]?.count ?? 0;
+  const consensusRatio =
+    totalModels > 0 ? Math.round((highestTopCount / totalModels) * 100) : 0;
+
+  // 2. Entity overlap & solo picks (entities recommended by only 1 AI)
+  const entityMap = new Map<
+    string,
+    { name: string; mentions: { modelShortName: string; rank: number }[] }
+  >();
+  for (const f of factions) {
+    const seen = new Set<string>();
+    for (const ent of f.entities) {
+      const key = (ent.slug || ent.id || ent.name).trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const rank = ent.rank && ent.rank > 0 ? ent.rank : 10;
+      const existing = entityMap.get(key);
+      if (existing) {
+        existing.mentions.push({ modelShortName: f.shortName, rank });
+      } else {
+        entityMap.set(key, {
+          name: ent.name,
+          mentions: [{ modelShortName: f.shortName, rank }],
+        });
+      }
+    }
+  }
+
+  let sharedByAllCount = 0;
+  const allSolo: SoloEntityPick[] = [];
+  for (const entry of entityMap.values()) {
+    if (totalModels > 0 && entry.mentions.length >= totalModels) {
+      sharedByAllCount++;
+    }
+    if (entry.mentions.length === 1) {
+      allSolo.push({
+        name: entry.name,
+        modelShortName: entry.mentions[0].modelShortName,
+        rank: entry.mentions[0].rank,
+      });
+    }
+  }
+  allSolo.sort((a, b) => a.rank - b.rank);
+
+  // 3. Citation concentration & missing citations
+  const domainCounts = new Map<string, number>();
+  let totalCitations = 0;
+  let modelsWithoutCitations = 0;
+  for (const f of factions) {
+    if (f.citations.length === 0) {
+      modelsWithoutCitations++;
+      continue;
+    }
+    for (const cit of f.citations) {
+      totalCitations++;
+      const domain = cit.domain.trim().toLowerCase();
+      if (!domain) continue;
+      domainCounts.set(domain, (domainCounts.get(domain) ?? 0) + 1);
+    }
+  }
+  const topCitedDomains = Array.from(domainCounts.entries())
+    .map(([domain, count]) => ({ domain, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 5);
+
+  const consensusTop1 = buildAggregateRankings(factions, 1)[0] ?? null;
+
+  return {
+    totalModels,
+    distinctTopAnswers: topPickGroups.length,
+    topPickGroups,
+    consensusRatio,
+    totalUniqueEntities: entityMap.size,
+    sharedByAllCount,
+    soloEntityCount: allSolo.length,
+    soloEntities: allSolo.slice(0, 6),
+    totalCitations,
+    modelsWithoutCitations,
+    topCitedDomains,
+    consensusTop1,
+  };
+}

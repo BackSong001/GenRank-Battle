@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, Swords } from "lucide-react";
 import { BrandIcon } from "@/components/BrandIcon";
+import { DataInsightsCard } from "@/components/DataInsightsCard";
 import {
   buildAggregateRankings,
   getGenRankQuestionUrl,
@@ -80,7 +81,7 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
           GenRank Battle 홈
         </Link>
         <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
-          측정 주: {battle.question.weekStart}
+          {`측정 주: ${battle.question.weekStart}`}
         </span>
       </header>
 
@@ -118,6 +119,15 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
           </a>
         </div>
       </section>
+
+      {/* Data Discovery Insights */}
+      <DataInsightsCard
+        questionText={battle.question.text}
+        slug={battle.question.slug}
+        lang={lang}
+        weekStart={battle.question.weekStart}
+        factions={battle.factions}
+      />
 
       {/* Aggregate Top 10 */}
       {aggregateTop10.length > 0 && (
@@ -219,7 +229,7 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
 
       {/* Footer */}
       <footer className="mt-auto border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
-        측정 주: {battle.question.weekStart} · Source:{" "}
+        {`측정 주: ${battle.question.weekStart}`} · Source:{" "}
         <a
           href={genrankUrl}
           target="_blank"

@@ -6,13 +6,16 @@ import {
   ChevronUp,
   ExternalLink,
   ListOrdered,
+  MapPin,
   MessageSquareText,
   RotateCcw,
+  Search,
   Share2,
   Trophy,
 } from "lucide-react";
 import colors from "@/data/colors.json";
 import {
+  analyzeBattleInsights,
   buildAggregateRankings,
   getGenRankQuestionUrl,
 } from "@/lib/battle-builder";
@@ -54,12 +57,20 @@ export function ResultCard({
     .map((idx) => factions[idx])
     .filter((f): f is AiFaction => Boolean(f));
   const aggregateTop10 = useMemo(() => buildAggregateRankings(factions, 10), [factions]);
+  const insights = useMemo(() => analyzeBattleInsights(factions), [factions]);
 
   if (winners.length === 0) return null;
 
   const isJoint = winners.length > 1;
   const winnerSet = new Set(winnerIndices);
   const others = factions.filter((_, idx) => !winnerSet.has(idx));
+  const primaryWinner = winners[0];
+  const consensusTop1 = insights.consensusTop1;
+  const matchesConsensus =
+    consensusTop1 !== null &&
+    winners.some(
+      (w) => w.topAnswer.trim().toLowerCase() === consensusTop1.name.trim().toLowerCase()
+    );
 
   const toggleExpand = (modelId: string) => {
     setExpandedIds((prev) => {
@@ -72,7 +83,10 @@ export function ResultCard({
 
   const handleShare = async () => {
     const winnerText = winners.map((w) => `${w.name} (${w.topAnswer})`).join(" & ");
-    const text = `[GenRank Battle] "${questionText}"\n${isJoint ? "공동 승자" : "최후 승자"}: ${winnerText}\nSource: GenRank.com`;
+    const shareUrl = slug
+      ? `https://genrank-battle.pages.dev/q/${encodeURIComponent(slug)}?lang=${lang}`
+      : "https://genrank-battle.pages.dev";
+    const text = `[GenRank Battle] "${questionText}"\n${isJoint ? "공동 승자" : "최후 승자"}: ${winnerText}\n자세히 보기: ${shareUrl}\nSource: GenRank.com`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -196,12 +210,59 @@ export function ResultCard({
         })}
       </div>
 
+      {/* Consensus vs Battle Outcome Comparison */}
+      {consensusTop1 && (
+        <div
+          data-testid="consensus-vs-battle"
+          className={`rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
+            matchesConsensus
+              ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+              : "border-amber-200 bg-amber-50 text-amber-900"
+          }`}
+        >
+          {matchesConsensus ? (
+            <>
+              통합 순위 1위(<strong>{consensusTop1.name}</strong>,{" "}
+              {consensusTop1.mentionCount}/{consensusTop1.totalModels} AI 언급)가 배틀에서도 최종 우승했습니다.
+            </>
+          ) : (
+            <>
+              이변 발생! 통합 순위 1위는 <strong>{consensusTop1.name}</strong>(
+              {consensusTop1.mentionCount}/{consensusTop1.totalModels} AI 언급)였지만, 배틀에서는{" "}
+              <strong>{primaryWinner.topAnswer}</strong>({primaryWinner.shortName})가 승리했습니다.
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Next-Step Action Links (Search & Map for Winner Answer) */}
+      <div className="grid grid-cols-2 gap-2">
+        <a
+          href={`https://search.naver.com/search.naver?query=${encodeURIComponent(primaryWinner.topAnswer)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 sm:text-sm"
+        >
+          <Search className="h-4 w-4 text-slate-600" />
+          &lsquo;{primaryWinner.topAnswer}&rsquo; 바로 검색
+        </a>
+        <a
+          href={`https://map.naver.com/p/search/${encodeURIComponent(primaryWinner.topAnswer)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 sm:text-sm"
+        >
+          <MapPin className="h-4 w-4 text-slate-600" />
+          지도에서 바로 찾기
+        </a>
+      </div>
+
       {/* Action Buttons */}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={onReplay}
-          className="flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white transition hover:opacity-90"
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white transition hover:opacity-90"
           style={{ backgroundColor: colors.primary }}
         >
           <RotateCcw className="h-4 w-4" />
@@ -210,17 +271,17 @@ export function ResultCard({
         <button
           type="button"
           onClick={onBackToMatchup}
-          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+          className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
         >
           상성표 보기
         </button>
         <button
           type="button"
           onClick={handleShare}
-          className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
         >
           <Share2 className="h-4 w-4" />
-          {copied ? "복사됨!" : "결과 공유"}
+          {copied ? "복사됨!" : "단톡방 공유"}
         </button>
       </div>
 
@@ -459,7 +520,7 @@ export function ResultCard({
             data-testid="result-week-start"
             className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700"
           >
-            측정 주: {weekStart}
+            {`측정 주: ${weekStart}`}
           </span>
         )}
         <span>

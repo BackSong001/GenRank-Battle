@@ -4,10 +4,12 @@ import {
   DEFAULT_UNIT_COUNT,
   MAX_TOTAL_UNITS,
   MIN_UNIT_COUNT,
+  analyzeBattleInsights,
   applyCustomUnitCounts,
   buildAggregateRankings,
   buildSixAiBattle,
   calculateUnitCount,
+  getGenRankQuestionUrl,
   resolveMatchup,
   rotateFactions,
   validateCustomUnitCounts,
@@ -121,5 +123,26 @@ describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
     for (let i = 1; i < ranking.length; i++) {
       expect(ranking[i - 1].totalScore).toBeGreaterThanOrEqual(ranking[i].totalScore);
     }
+  });
+
+  it("TC-SIM-07: computes data insights (top-1 split, solo picks, citations) and GenRank URL", () => {
+    const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
+    const insights = analyzeBattleInsights(payload.factions);
+
+    expect(insights.totalModels).toBe(6);
+    expect(insights.distinctTopAnswers).toBeGreaterThanOrEqual(1);
+    expect(insights.distinctTopAnswers).toBeLessThanOrEqual(6);
+    expect(insights.consensusRatio).toBeGreaterThan(0);
+    expect(insights.consensusRatio).toBeLessThanOrEqual(100);
+    expect(insights.totalUniqueEntities).toBeGreaterThan(0);
+    expect(insights.soloEntityCount).toBeGreaterThanOrEqual(insights.soloEntities.length);
+    expect(insights.consensusTop1).not.toBeNull();
+
+    expect(getGenRankQuestionUrl("restaurant-brands-best-general", "ko")).toBe(
+      "https://www.genrank.com/ko-kr/q/restaurant-brands-best-general"
+    );
+    expect(getGenRankQuestionUrl("coffee-chains", "en")).toBe(
+      "https://www.genrank.com/en-us/q/coffee-chains"
+    );
   });
 });

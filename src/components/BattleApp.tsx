@@ -1,0 +1,764 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  Clock,
+  Crosshair,
+  ExternalLink,
+  History,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  Search,
+  Swords,
+} from "lucide-react";
+import { BattleArena } from "@/components/BattleArena";
+import { DataInsightsCard } from "@/components/DataInsightsCard";
+import { HexMatchup } from "@/components/HexMatchup";
+import { ResultCard } from "@/components/ResultCard";
+import { TankArena } from "@/components/TankArena";
+import {
+  applyCustomUnitCounts,
+  getGenRankQuestionUrl,
+  rotateFactions,
+} from "@/lib/battle-builder";
+import type {
+  BattlePayload,
+  FeaturedQuestion,
+  LanguageCode,
+  RegionSummary,
+} from "@/lib/genrank-types";
+
+type GameTab = "swarm" | "tank";
+type Phase = "pick" | "battle" | "result";
+
+interface BattleHistoryEntry {
+  slug: string;
+  questionText: string;
+  lang: LanguageCode;
+  weekStart: string;
+  mode: GameTab;
+  winnerShortName: string;
+  winnerTopAnswer: string;
+  playedAt: string;
+}
+
+interface BattleAppProps {
+  initialBattle: BattlePayload;
+  initialFeatured: FeaturedQuestion[];
+  initialRegions: RegionSummary[];
+  initialLang: LanguageCode;
+  initialRegion: string;
+}
+
+const CUSTOM_UNITS_KEY = "genrank_custom_units_v1";
+const BATTLE_HISTORY_KEY = "genrank_battle_history_v1";
+
+function loadSavedUnitCounts(): Record<string, number> | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_UNITS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object") {
+      return parsed as Record<string, number>;
+    }
+  } catch {
+    // Ignore invalid storage entries
+  }
+  return null;
+}
+
+function loadBattleHistory(): BattleHistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(BATTLE_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as BattleHistoryEntry[]).slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
+
+function formatApiError(status: number, fallback: string): string {
+  if (status === 429) {
+    return "API 요청 한도를 초과했습니다(429). 잠시 후 다시 시도하거나 아래 추천 질문을 이용해 주세요.";
+  }
+  if (status === 503 || status === 504) {
+    return "GenRank 응답이 지연되거나 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.";
+  }
+  return fallback || "데이터를 불러오는 중 오류가 발생했습니다.";
+}
+
+export function BattleApp({
+  initialBattle,
+  initialFeatured,
+  initialRegions,
+  initialLang,
+  initialRegion,
+}: BattleAppProps) {
+  const [activeTab, setActiveTab] = useState<GameTab>("swarm");
+  const [lang, setLang] = useState<LanguageCode>(initialLang);
+  const [region, setRegion] = useState<string>(initialRegion);
+  const [regions, setRegions] = useState<RegionSummary[]>(initialRegions);
+  const [featured, setFeatured] = useState<FeaturedQuestion[]>(initialFeatured);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchResults, setSearchResults] = useState<FeaturedQuestion[] | null>(
+    null
+  );
+  const [searching, setSearching] = useState(false);
+
+  const [battle, setBattle] = useState<BattlePayload>(initialBattle);
+  const [loadingBattle, setLoadingBattle] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [lastRequestedSlug, setLastRequestedSlug] = useState<string>(
+    initialBattle.question.slug
+  );
+
+  const [phase, setPhase] = useState<Phase>("pick");
+  const [blindMode, setBlindMode] = useState(true);
+  const [rotationSteps, setRotationSteps] = useState(0);
+  const [battleRunKey, setBattleRunKey] = useState(1);
+
+  const [winnerIndices, setWinnerIndices] = useState<number[]>([]);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [history, setHistory] = useState<BattleHistoryEntry[]>([]);
+
+  const isFirstLangRender = useRef(true);
+
+  // Hydrate saved unit counts & battle history on mount without triggering set-state-in-effect
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const savedUnits = loadSavedUnitCounts();
+      if (savedUnits) {
+        setBattle((prev) => {
+          const factions = applyCustomUnitCounts(prev.factions, savedUnits);
+          return {
+            ...prev,
+            factions,
+            totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
+          };
+        });
+      }
+      setHistory(loadBattleHistory());
+    });
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
+  const loadBattle = useCallback(
+    async (slug: string, targetLang: LanguageCode, targetRegion?: string) => {
+      setLoadingBattle(true);
+      setErrorMsg(null);
+      setLastRequestedSlug(slug);
+      try {
+        const regParam = targetRegion
+          ? `&region=${encodeURIComponent(targetRegion)}`
+          : "";
+        const res = await fetch(
+          `/api/battle/${encodeURIComponent(slug)}?lang=${targetLang}${regParam}`,
+          { signal: AbortSignal.timeout(12_000) }
+        );
+        const data = (await res.json()) as BattlePayload & { error?: string };
+        if (!res.ok) {
+          throw new Error(
+            formatApiError(res.status, data.error || "배틀 데이터를 불러오지 못했습니다.")
+          );
+        }
+        const saved = loadSavedUnitCounts();
+        const factions = saved
+          ? applyCustomUnitCounts(data.factions, saved)
+          : data.factions;
+        setBattle({
+          ...data,
+          factions,
+          totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
+        });
+        setWinnerIndices([]);
+        setPhase("pick");
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "TimeoutError") {
+          setErrorMsg(
+            "응답이 12초 이상 지연되었습니다. 네트워크 상태를 확인하고 다시 시도해 주세요."
+          );
+        } else {
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "데이터를 불러오는 중 연결 오류가 발생했습니다."
+          );
+        }
+      } finally {
+        setLoadingBattle(false);
+      }
+    },
+    []
+  );
+
+  // Fetch new featured/regions only when language actually changes after initial SSR
+  useEffect(() => {
+    if (isFirstLangRender.current) {
+      isFirstLangRender.current = false;
+      return;
+    }
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const fRes = await fetch(`/api/featured?lang=${lang}`);
+        const fData = await fRes.json();
+        if (cancelled) return;
+        const list = (fData.questions ?? []) as FeaturedQuestion[];
+        setFeatured(list);
+        if (list.length > 0) {
+          void loadBattle(list[0].slug, lang);
+        }
+      } catch {
+        if (!cancelled) {
+          setFeatured([]);
+          setErrorMsg("추천 질문 목록을 불러오지 못했습니다. 다시 시도해 주세요.");
+        }
+      }
+
+      try {
+        const rRes = await fetch(`/api/regions?lang=${lang}`);
+        if (!rRes.ok) return;
+        const rData = await rRes.json();
+        if (!cancelled) setRegions((rData.regions ?? []) as RegionSummary[]);
+      } catch {
+        // Optional regional filter
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [lang, loadBattle]);
+
+  const recordBattleResult = useCallback(
+    (
+      winners: number[],
+      mode: GameTab,
+      activeFactions: BattlePayload["factions"]
+    ) => {
+      const primary = activeFactions[winners[0]];
+      if (!primary) return;
+      const entry: BattleHistoryEntry = {
+        slug: battle.question.slug,
+        questionText: battle.question.text,
+        lang,
+        weekStart: battle.question.weekStart,
+        mode,
+        winnerShortName:
+          winners.length > 1
+            ? winners
+                .map((i) => activeFactions[i]?.shortName)
+                .filter(Boolean)
+                .join(" & ")
+            : primary.shortName,
+        winnerTopAnswer: primary.topAnswer,
+        playedAt: new Date().toISOString().slice(0, 10),
+      };
+      setHistory((prev) => {
+        const filtered = prev.filter(
+          (item) => !(item.slug === entry.slug && item.mode === entry.mode)
+        );
+        const next = [entry, ...filtered].slice(0, 6);
+        try {
+          localStorage.setItem(BATTLE_HISTORY_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return next;
+      });
+    },
+    [battle.question.slug, battle.question.text, battle.question.weekStart, lang]
+  );
+
+  const handleLanguageChange = (nextLang: LanguageCode) => {
+    if (nextLang === lang) return;
+    setSearchResults(null);
+    setRegion("");
+    setLang(nextLang);
+  };
+
+  const handleTabChange = (nextTab: GameTab) => {
+    setActiveTab(nextTab);
+    setWinnerIndices([]);
+    setPhase("pick");
+  };
+
+  const handleRotateClockwise = () => {
+    setRotationSteps((prev) => prev + 1);
+  };
+
+  const handleSaveUnitCounts = (countsByModelId: Record<string, number>) => {
+    try {
+      localStorage.setItem(CUSTOM_UNITS_KEY, JSON.stringify(countsByModelId));
+    } catch {
+      // Ignore storage errors
+    }
+    setBattle((prev) => {
+      const factions = applyCustomUnitCounts(prev.factions, countsByModelId);
+      return {
+        ...prev,
+        factions,
+        totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
+      };
+    });
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchInput.trim();
+    if (q.length < 2) {
+      setErrorMsg("검색어는 2글자 이상 입력해주세요.");
+      return;
+    }
+    setSearching(true);
+    setErrorMsg(null);
+    try {
+      const regParam = region ? `&region=${encodeURIComponent(region)}` : "";
+      const res = await fetch(
+        `/api/search?q=${encodeURIComponent(q)}&lang=${lang}${regParam}`,
+        { signal: AbortSignal.timeout(12_000) }
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(formatApiError(res.status, data.error || "검색에 실패했습니다."));
+      }
+      setSearchResults((data.questions ?? []) as FeaturedQuestion[]);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        setErrorMsg("검색 응답이 지연되었습니다. 잠시 후 다시 시도해 주세요.");
+      } else {
+        setErrorMsg(err instanceof Error ? err.message : "검색 오류가 발생했습니다.");
+      }
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const activeSwarmFactions = useMemo(
+    () => rotateFactions(battle.factions, rotationSteps),
+    [battle, rotationSteps]
+  );
+
+  const handleStartSwarm = () => {
+    setWinnerIndices([]);
+    setBattleRunKey((k) => k + 1);
+    setPhase("battle");
+  };
+
+  const handleFinishSwarm = useCallback(
+    (winner: number, _finalCounts: number[], elapsed: number) => {
+      setWinnerIndices([winner]);
+      setElapsedSec(elapsed);
+      setPhase("result");
+      recordBattleResult([winner], "swarm", activeSwarmFactions);
+    },
+    [activeSwarmFactions, recordBattleResult]
+  );
+
+  const handleFinishArenaMode = useCallback(
+    (winners: number[], elapsed: number) => {
+      setWinnerIndices(winners);
+      setElapsedSec(elapsed);
+      setPhase("result");
+      recordBattleResult(winners, "tank", battle.factions);
+    },
+    [battle.factions, recordBattleResult]
+  );
+
+  const hasEmptySearch = searchResults !== null && searchResults.length === 0;
+  const visibleQuestions =
+    searchResults && searchResults.length > 0 ? searchResults : featured;
+
+  const genrankQuestionUrl = getGenRankQuestionUrl(battle.question.slug, lang);
+
+  return (
+    <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-5 px-3 py-5 sm:px-6">
+      {/* Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+            <Swords className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
+              GenRank Battle
+            </h1>
+            <p className="text-xs font-medium text-slate-600">
+              모임·구매 직전 선택이 갈릴 때 — 6개 AI 검색 결과를 배틀로 붙여 단 1개 답을 고릅니다
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            data-testid="header-week-start"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+          >
+            <Clock className="h-3.5 w-3.5 text-slate-500" />
+            {`측정 주: ${battle.question.weekStart}`}
+          </span>
+          <div className="flex overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs">
+            {(["ko", "en", "ja"] as LanguageCode[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                data-testid={`lang-${code}`}
+                onClick={() => handleLanguageChange(code)}
+                className={`min-h-[36px] px-2.5 py-1 text-xs font-extrabold uppercase transition ${
+                  lang === code
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* 2 Game Mode Tabs */}
+      <nav
+        aria-label="게임 모드 선택"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+      >
+        {[
+          { id: "swarm" as const, label: "스웜 배틀", icon: Swords },
+          { id: "tank" as const, label: "탱크 개인전", icon: Crosshair },
+        ].map(({ id, label, icon: Icon }) => {
+          const active = activeTab === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              data-testid={`tab-${id}`}
+              onClick={() => handleTabChange(id)}
+              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition sm:text-sm ${
+                active
+                  ? "bg-slate-900 text-white shadow-xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Search & Featured Questions */}
+      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+        <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
+          <div className="relative min-w-[180px] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              data-testid="search-input"
+              placeholder={
+                lang === "en"
+                  ? "Search topic (e.g. coffee, laptop)"
+                  : lang === "ja"
+                    ? "キーワード検索 (例: コーヒー)"
+                    : "키워드 검색 (예: 커피, 치킨, 스마트폰)"
+              }
+              className="min-h-[44px] w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:border-blue-500 focus:bg-white"
+            />
+          </div>
+
+          {regions.length > 0 && (
+            <div className="relative">
+              <MapPin className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <select
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                aria-label="지역 선택"
+                className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500"
+              >
+                <option value="">전국</option>
+                {regions.map((r) => (
+                  <option key={r.slug} value={r.slug}>
+                    {lang === "en" ? r.name_en : lang === "ja" ? r.name_ja : r.name_ko}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={searching}
+            data-testid="search-submit-btn"
+            className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+          >
+            {searching ? "검색 중..." : "검색"}
+          </button>
+
+          {searchResults && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchResults(null);
+                setSearchInput("");
+              }}
+              className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600 hover:border-slate-300"
+            >
+              추천으로
+            </button>
+          )}
+        </form>
+
+        <div className="flex flex-col gap-2">
+          {hasEmptySearch && (
+            <p
+              data-testid="empty-search-notice"
+              className="text-xs font-semibold text-amber-700"
+            >
+              일치하는 질문이 없습니다. 아래 추천 검색어를 선택해 보세요.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-1.5" data-testid="question-chips">
+            {visibleQuestions.map((q) => {
+              const isSelected = battle.question.slug === q.slug;
+              return (
+                <button
+                  key={q.slug}
+                  type="button"
+                  onClick={() => void loadBattle(q.slug, lang, region || undefined)}
+                  className={`min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? "border-blue-500 bg-blue-50 text-blue-700"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900"
+                  }`}
+                >
+                  {q.text}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {errorMsg && (
+          <div
+            role="alert"
+            data-testid="api-error-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800"
+          >
+            <span className="flex items-center gap-1.5">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+              {errorMsg}
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadBattle(lastRequestedSlug, lang, region || undefined)}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100"
+            >
+              <RefreshCw className="h-3 w-3" />
+              다시 시도
+            </button>
+          </div>
+        )}
+      </section>
+
+      {/* Main Game Stage */}
+      <main className="flex flex-1 flex-col items-center justify-center gap-4">
+        {loadingBattle && (
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm font-bold text-slate-700 shadow-sm">
+            <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
+            6개 AI 검색 결과 불러오는 중...
+          </div>
+        )}
+
+        {/* Tab 1: Swarm Battle */}
+        {!loadingBattle && activeTab === "swarm" && phase === "pick" && (
+          <HexMatchup
+            questionText={battle.question.text}
+            factions={battle.factions}
+            rotationSteps={rotationSteps}
+            blindMode={blindMode}
+            onToggleBlind={() => setBlindMode((prev) => !prev)}
+            onRotateClockwise={handleRotateClockwise}
+            onSaveUnitCounts={handleSaveUnitCounts}
+            onStart={handleStartSwarm}
+          />
+        )}
+
+        {!loadingBattle &&
+          activeTab === "swarm" &&
+          (phase === "battle" || phase === "result") && (
+            <BattleArena
+              factions={activeSwarmFactions}
+              battleRunKey={battleRunKey}
+              slug={battle.question.slug}
+              onFinish={handleFinishSwarm}
+              onReplay={handleStartSwarm}
+              onBackToMatchup={() => setPhase("pick")}
+            />
+          )}
+
+        {/* Tab 2: Tank Free-for-All */}
+        {!loadingBattle && activeTab === "tank" && (
+          <TankArena
+            factions={battle.factions}
+            slug={battle.question.slug}
+            questionText={battle.question.text}
+            onFinish={handleFinishArenaMode}
+          />
+        )}
+
+        {/* Common Winner Result Card */}
+        {!loadingBattle && phase === "result" && winnerIndices.length > 0 && (
+          <ResultCard
+            questionText={battle.question.text}
+            slug={battle.question.slug}
+            lang={lang}
+            weekStart={battle.question.weekStart}
+            factions={
+              activeTab === "swarm" ? activeSwarmFactions : battle.factions
+            }
+            winnerIndices={winnerIndices}
+            elapsedSec={elapsedSec}
+            onReplay={() => {
+              if (activeTab === "swarm") handleStartSwarm();
+              else setPhase("pick");
+            }}
+            onBackToMatchup={() => setPhase("pick")}
+          />
+        )}
+
+        {/* Real-time GenRank Data Insights (rendered in initial SSR HTML too) */}
+        <DataInsightsCard
+          questionText={battle.question.text}
+          slug={battle.question.slug}
+          lang={lang}
+          weekStart={battle.question.weekStart}
+          factions={battle.factions}
+        />
+
+        {/* Local Battle History & Weekly Re-check Trigger */}
+        {history.length > 0 && (
+          <section
+            data-testid="battle-history-section"
+            className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+                <History className="h-4 w-4 text-slate-600" />
+                내 최근 배틀 기록 (새 측정 주 재대결)
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                매주 새 측정 주가 나오면 이전 승자와 다시 겨룰 수 있습니다
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {history.map((item) => {
+                const isUpdatedWeek =
+                  item.slug === battle.question.slug &&
+                  item.weekStart !== battle.question.weekStart;
+                return (
+                  <button
+                    key={`${item.slug}-${item.mode}`}
+                    type="button"
+                    onClick={() => void loadBattle(item.slug, item.lang)}
+                    className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-blue-300 hover:bg-white"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-extrabold text-slate-900">
+                        {item.questionText}
+                      </span>
+                      {isUpdatedWeek && (
+                        <span className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          새 측정 주!
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      {item.mode === "swarm" ? "스웜" : "탱크"} 승자:{" "}
+                      <strong>{item.winnerShortName}</strong> ({item.winnerTopAnswer})
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      측정 주 {item.weekStart} · {item.playedAt}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Featured Questions Directory (SSR crawlable links to /q/[slug] & GenRank.com) */}
+      <section className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-black text-slate-900">
+            질문별 6개 AI 요약 페이지 &amp; GenRank.com 원본 링크
+          </h2>
+          <span className="text-xs text-slate-500">
+            {`측정 주: ${battle.question.weekStart}`}
+          </span>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {featured.map((q) => (
+            <div
+              key={`dir-${q.slug}`}
+              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+            >
+              <a
+                href={`/q/${encodeURIComponent(q.slug)}?lang=${lang}`}
+                className="truncate font-bold text-slate-800 hover:text-blue-600"
+              >
+                {q.text}
+              </a>
+              <a
+                href={getGenRankQuestionUrl(q.slug, lang)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 font-semibold text-blue-700 hover:underline"
+              >
+                GenRank
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer Attribution */}
+      <footer className="mt-auto border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+        <span
+          data-testid="footer-week-start"
+          className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700"
+        >
+          {`측정 주: ${battle.question.weekStart}`}
+        </span>
+        Source:{" "}
+        <a
+          href={genrankQuestionUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2 hover:text-blue-600"
+        >
+          GenRank.com 원본 질문
+        </a>
+        {" · "}
+        <a
+          href={`/q/${encodeURIComponent(battle.question.slug)}?lang=${lang}`}
+          className="font-semibold text-blue-600 underline decoration-blue-200 underline-offset-2 hover:text-blue-500"
+        >
+          질문 요약 페이지
+        </a>
+        {" · "}6 AI Search Results Battle Suite
+        {battle.source === "snapshot" && (
+          <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+            오프라인 스냅샷 모드
+          </span>
+        )}
+      </footer>
+    </div>
+  );
+}
