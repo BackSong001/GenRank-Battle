@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowUpDown,
   CalendarPlus,
   Clock,
   Crosshair,
@@ -10,14 +11,23 @@ import {
   History,
   Loader2,
   MapPin,
+  Plus,
   RefreshCw,
   Search,
   Swords,
+  Trash2,
+  Undo2,
 } from "lucide-react";
 import benchmarkData from "@/data/korean-benchmark.json";
 import { BattleArena } from "@/components/BattleArena";
 import { DataInsightsCard } from "@/components/DataInsightsCard";
 import { HexMatchup } from "@/components/HexMatchup";
+import {
+  CountUpNumber,
+  handleMagneticLeave,
+  handleMagneticMove,
+  handleSpotlightMove,
+} from "@/components/MotionPrimitives";
 import { ResultCard } from "@/components/ResultCard";
 import { TankArena } from "@/components/TankArena";
 import {
@@ -119,6 +129,8 @@ export function BattleApp({
   );
 
   const [phase, setPhase] = useState<Phase>("pick");
+  const [phaseDirection, setPhaseDirection] = useState<"next" | "prev">("next");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [blindMode, setBlindMode] = useState(true);
   const [rotationSteps, setRotationSteps] = useState(0);
   const [battleRunKey, setBattleRunKey] = useState(1);
@@ -126,6 +138,13 @@ export function BattleApp({
   const [winnerIndices, setWinnerIndices] = useState<number[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [history, setHistory] = useState<BattleHistoryEntry[]>([]);
+  const [historySort, setHistorySort] = useState<"recent" | "alpha">("recent");
+  const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
+  const [deletedHistory, setDeletedHistory] = useState<{
+    entry: BattleHistoryEntry;
+    index: number;
+  } | null>(null);
 
   const isFirstLangRender = useRef(true);
 
@@ -349,13 +368,20 @@ export function BattleApp({
   const handleStartSwarm = () => {
     setWinnerIndices([]);
     setBattleRunKey((k) => k + 1);
+    setPhaseDirection("next");
     setPhase("battle");
+  };
+
+  const handleBackToPick = () => {
+    setPhaseDirection("prev");
+    setPhase("pick");
   };
 
   const handleFinishSwarm = useCallback(
     (winner: number, _finalCounts: number[], elapsed: number) => {
       setWinnerIndices([winner]);
       setElapsedSec(elapsed);
+      setPhaseDirection("next");
       setPhase("result");
       recordBattleResult([winner], "swarm", activeSwarmFactions);
     },
@@ -366,11 +392,62 @@ export function BattleApp({
     (winners: number[], elapsed: number) => {
       setWinnerIndices(winners);
       setElapsedSec(elapsed);
+      setPhaseDirection("next");
       setPhase("result");
       recordBattleResult(winners, "tank", battle.factions);
     },
     [battle.factions, recordBattleResult]
   );
+
+  const saveHistoryOrder = (next: BattleHistoryEntry[]) => {
+    setHistory(next);
+    try {
+      localStorage.setItem(BATTLE_HISTORY_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleToggleHistorySort = () => {
+    const nextSort = historySort === "recent" ? "alpha" : "recent";
+    setHistorySort(nextSort);
+    const sorted = [...history].sort((a, b) =>
+      nextSort === "alpha"
+        ? a.questionText.localeCompare(b.questionText, "ko")
+        : b.playedAt.localeCompare(a.playedAt)
+    );
+    saveHistoryOrder(sorted);
+  };
+
+  const handleDeleteHistory = (index: number) => {
+    const entry = history[index];
+    if (!entry) return;
+    setDeletedHistory({ entry, index });
+    saveHistoryOrder(history.filter((_, idx) => idx !== index));
+  };
+
+  const handleUndoDeleteHistory = () => {
+    if (!deletedHistory) return;
+    const next = [...history];
+    const insertAt = Math.min(deletedHistory.index, next.length);
+    next.splice(insertAt, 0, deletedHistory.entry);
+    saveHistoryOrder(next);
+    setDeletedHistory(null);
+  };
+
+  const handleDropHistory = (targetIdx: number) => {
+    if (dragIdx === null || dragIdx === targetIdx) {
+      setDragIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
+    const next = [...history];
+    const [moved] = next.splice(dragIdx, 1);
+    next.splice(targetIdx, 0, moved);
+    saveHistoryOrder(next);
+    setDragIdx(null);
+    setDragOverIdx(null);
+  };
 
   const hasEmptySearch = searchResults !== null && searchResults.length === 0;
   const visibleQuestions =
@@ -379,14 +456,14 @@ export function BattleApp({
   const genrankQuestionUrl = getGenRankQuestionUrl(battle.question.slug, lang);
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-5 px-3 py-5 sm:px-6">
+    <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-6 px-4 py-6 sm:px-6">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm">
             <Swords className="h-5 w-5" />
           </div>
-          <div>
+          <div className="text-left">
             <h1 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl">
               GenRank Battle
             </h1>
@@ -396,10 +473,10 @@ export function BattleApp({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
           <span
             data-testid="header-week-start"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700"
+            className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700"
           >
             <Clock className="h-3.5 w-3.5 text-slate-500" />
             {`측정 주: ${battle.question.weekStart}`}
@@ -411,7 +488,7 @@ export function BattleApp({
                 type="button"
                 data-testid={`lang-${code}`}
                 onClick={() => handleLanguageChange(code)}
-                className={`min-h-[36px] px-2.5 py-1 text-xs font-extrabold uppercase transition ${
+                className={`min-h-[40px] px-2.5 text-xs font-extrabold uppercase transition ${
                   lang === code
                     ? "bg-slate-900 text-white"
                     : "text-slate-600 hover:bg-slate-100"
@@ -421,13 +498,67 @@ export function BattleApp({
               </button>
             ))}
           </div>
+          {/* 7. Hamburger 3-line -> X morph button (12. Interruptible toggle) */}
+          <button
+            type="button"
+            data-testid="quick-menu-btn"
+            aria-label={menuOpen ? "빠른 메뉴 닫기" : "빠른 메뉴 열기"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="ux-btn flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-900 hover:bg-slate-50"
+          >
+            <span className="ux-menu-icon" data-open={menuOpen}>
+              <span />
+              <span />
+              <span />
+            </span>
+          </button>
         </div>
       </header>
 
-      {/* 2 Game Mode Tabs */}
+      {/* 12. Interruptible quick menu drawer */}
+      <div className="ux-drawer -mt-4" data-open={menuOpen}>
+        <div className="ux-drawer-inner">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <a
+              href={`/q/${encodeURIComponent(battle.question.slug)}?lang=${lang}`}
+              className="ux-btn inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-slate-800 hover:bg-slate-100"
+            >
+              현재 질문 요약 페이지
+            </a>
+            <a
+              href={genrankQuestionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ux-btn inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-blue-700 hover:bg-slate-100"
+            >
+              GenRank.com 원본 질문
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+            {/* 8. Expandable '+' button revealing text on hover/focus */}
+            <button
+              type="button"
+              onClick={() =>
+                downloadWeeklyRematchIcs({
+                  questionText: battle.question.text,
+                  slug: battle.question.slug,
+                  weekStart: battle.question.weekStart,
+                  lang,
+                })
+              }
+              className="ux-btn ux-expand-btn rounded-xl border border-blue-200 bg-blue-50 text-xs font-bold text-blue-800 hover:bg-blue-100"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span className="ux-expand-label">다음 주 재대결</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2 Game Mode Tabs with 2. Sliding active underline */}
       <nav
         aria-label="게임 모드 선택"
-        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+        className="relative grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm"
       >
         {[
           { id: "swarm" as const, label: "스웜 배틀", icon: Swords },
@@ -440,10 +571,10 @@ export function BattleApp({
               type="button"
               data-testid={`tab-${id}`}
               onClick={() => handleTabChange(id)}
-              className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-black transition sm:text-sm ${
+              className={`ux-btn relative z-10 flex items-center justify-center gap-2 rounded-xl px-4 text-xs font-black transition sm:text-sm ${
                 active
-                  ? "bg-slate-900 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "text-slate-900"
+                  : "text-slate-500 hover:text-slate-900"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -451,10 +582,25 @@ export function BattleApp({
             </button>
           );
         })}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-2 left-2 h-1 rounded-full bg-slate-900 transition-transform duration-300"
+          style={{
+            width: "calc(50% - 12px)",
+            transform:
+              activeTab === "swarm"
+                ? "translateX(0)"
+                : "translateX(calc(100% + 8px))",
+            transitionTimingFunction: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+          }}
+        />
       </nav>
 
       {/* Search & Featured Questions */}
-      <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
+      <section
+        onPointerMove={handleSpotlightMove}
+        className="ux-spotlight flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
+      >
         <form onSubmit={handleSearch} className="flex flex-wrap gap-2">
           <div className="relative min-w-[180px] flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -494,10 +640,12 @@ export function BattleApp({
           )}
 
           <button
+            onPointerMove={(e) => handleMagneticMove(e, 0.18)}
+            onPointerLeave={handleMagneticLeave}
             type="submit"
             disabled={searching}
             data-testid="search-submit-btn"
-            className="min-h-[44px] rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="ux-btn rounded-xl bg-slate-900 px-6 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-60"
           >
             {searching ? "검색 중..." : "검색"}
           </button>
@@ -569,9 +717,9 @@ export function BattleApp({
       </section>
 
       {/* Main Game Stage */}
-      <main className="flex flex-1 flex-col items-center justify-center gap-4">
+      <main className="flex w-full flex-1 flex-col gap-6">
         {loadingBattle && (
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-4 text-sm font-bold text-slate-700 shadow-sm">
+          <div className="mx-auto flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-bold text-slate-700 shadow-sm">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
             6개 AI 검색 결과 불러오는 중...
           </div>
@@ -579,59 +727,70 @@ export function BattleApp({
 
         {/* Tab 1: Swarm Battle */}
         {!loadingBattle && activeTab === "swarm" && phase === "pick" && (
-          <HexMatchup
-            questionText={battle.question.text}
-            factions={battle.factions}
-            rotationSteps={rotationSteps}
-            blindMode={blindMode}
-            onToggleBlind={() => setBlindMode((prev) => !prev)}
-            onRotateClockwise={handleRotateClockwise}
-            onSaveUnitCounts={handleSaveUnitCounts}
-            onStart={handleStartSwarm}
-          />
+          <div
+            key={`pick-${battle.question.slug}`}
+            className={phaseDirection === "prev" ? "ux-slide-prev w-full" : "w-full"}
+          >
+            <HexMatchup
+              questionText={battle.question.text}
+              factions={battle.factions}
+              rotationSteps={rotationSteps}
+              blindMode={blindMode}
+              onToggleBlind={() => setBlindMode((prev) => !prev)}
+              onRotateClockwise={handleRotateClockwise}
+              onSaveUnitCounts={handleSaveUnitCounts}
+              onStart={handleStartSwarm}
+            />
+          </div>
         )}
 
         {!loadingBattle &&
           activeTab === "swarm" &&
           (phase === "battle" || phase === "result") && (
-            <BattleArena
-              factions={activeSwarmFactions}
-              battleRunKey={battleRunKey}
-              slug={battle.question.slug}
-              onFinish={handleFinishSwarm}
-              onReplay={handleStartSwarm}
-              onBackToMatchup={() => setPhase("pick")}
-            />
+            <div key={`arena-${battleRunKey}`} className="ux-slide-next w-full">
+              <BattleArena
+                factions={activeSwarmFactions}
+                battleRunKey={battleRunKey}
+                slug={battle.question.slug}
+                onFinish={handleFinishSwarm}
+                onReplay={handleStartSwarm}
+                onBackToMatchup={handleBackToPick}
+              />
+            </div>
           )}
 
         {/* Tab 2: Tank Free-for-All */}
         {!loadingBattle && activeTab === "tank" && (
-          <TankArena
-            factions={battle.factions}
-            slug={battle.question.slug}
-            questionText={battle.question.text}
-            onFinish={handleFinishArenaMode}
-          />
+          <div key="tab-tank" className="ux-slide-next w-full">
+            <TankArena
+              factions={battle.factions}
+              slug={battle.question.slug}
+              questionText={battle.question.text}
+              onFinish={handleFinishArenaMode}
+            />
+          </div>
         )}
 
         {/* Common Winner Result Card */}
         {!loadingBattle && phase === "result" && winnerIndices.length > 0 && (
-          <ResultCard
-            questionText={battle.question.text}
-            slug={battle.question.slug}
-            lang={lang}
-            weekStart={battle.question.weekStart}
-            factions={
-              activeTab === "swarm" ? activeSwarmFactions : battle.factions
-            }
-            winnerIndices={winnerIndices}
-            elapsedSec={elapsedSec}
-            onReplay={() => {
-              if (activeTab === "swarm") handleStartSwarm();
-              else setPhase("pick");
-            }}
-            onBackToMatchup={() => setPhase("pick")}
-          />
+          <div key="result-stage" className="ux-slide-next w-full">
+            <ResultCard
+              questionText={battle.question.text}
+              slug={battle.question.slug}
+              lang={lang}
+              weekStart={battle.question.weekStart}
+              factions={
+                activeTab === "swarm" ? activeSwarmFactions : battle.factions
+              }
+              winnerIndices={winnerIndices}
+              elapsedSec={elapsedSec}
+              onReplay={() => {
+                if (activeTab === "swarm") handleStartSwarm();
+                else handleBackToPick();
+              }}
+              onBackToMatchup={handleBackToPick}
+            />
+          </div>
         )}
 
         {/* Real-time GenRank Data Insights (rendered in initial SSR HTML too) */}
@@ -643,14 +802,15 @@ export function BattleApp({
           factions={battle.factions}
         />
 
-        {/* Local Battle History & Weekly Re-check Trigger */}
+        {/* Local Battle History & Weekly Re-check Trigger (Sort, Drag-reorder, Undo Delete) */}
         <section
           data-testid="battle-history-section"
-          className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+          onPointerMove={handleSpotlightMove}
+          className="ux-spotlight mx-auto flex w-full max-w-4xl flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-1.5 text-sm font-black text-slate-900">
+            <div className="flex flex-col gap-2 text-left">
+              <h2 className="flex items-center gap-2 text-sm font-black text-slate-900">
                 <History className="h-4 w-4 text-slate-600" />
                 매주 새 측정 주 재대결 &amp; 내 배틀 기록
               </h2>
@@ -658,54 +818,112 @@ export function BattleApp({
                 GenRank는 매주 새 측정 주 데이터를 갱신합니다. 캘린더(.ics)에 넣어두면 다음 주 새 결과로 다시 붙을 수 있습니다.
               </p>
             </div>
-            <button
-              type="button"
-              data-testid="home-rematch-ics-btn"
-              onClick={() =>
-                downloadWeeklyRematchIcs({
-                  questionText: battle.question.text,
-                  slug: battle.question.slug,
-                  weekStart: battle.question.weekStart,
-                  lang,
-                })
-              }
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100"
-            >
-              <CalendarPlus className="h-4 w-4" />
-              다음 주 재대결 캘린더(.ics)
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {history.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleToggleHistorySort}
+                  className="ux-btn inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                >
+                  <ArrowUpDown className="h-4 w-4" />
+                  {historySort === "recent" ? "최신순" : "질문순"}
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="home-rematch-ics-btn"
+                onClick={() =>
+                  downloadWeeklyRematchIcs({
+                    questionText: battle.question.text,
+                    slug: battle.question.slug,
+                    weekStart: battle.question.weekStart,
+                    lang,
+                  })
+                }
+                className="ux-btn inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-bold text-blue-800 hover:bg-blue-100"
+              >
+                <CalendarPlus className="h-4 w-4" />
+                다음 주 재대결 캘린더(.ics)
+              </button>
+            </div>
           </div>
+
+          {deletedHistory && (
+            <div className="ux-expand-in flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-900 p-4 text-xs text-white">
+              <span>
+                &lsquo;{deletedHistory.entry.questionText}&rsquo; 기록을 지웠습니다.
+              </span>
+              <button
+                type="button"
+                onClick={handleUndoDeleteHistory}
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-lg bg-white px-3 font-bold text-slate-900 hover:bg-slate-100"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                되돌리기
+              </button>
+            </div>
+          )}
+
           {history.length > 0 && (
             <div className="grid gap-2 sm:grid-cols-2">
-              {history.map((item) => {
+              {history.map((item, idx) => {
                 const isUpdatedWeek =
                   item.slug === battle.question.slug &&
                   item.weekStart !== battle.question.weekStart;
+                const isDragOver = dragOverIdx === idx && dragIdx !== idx;
                 return (
-                  <button
+                  <div
                     key={`${item.slug}-${item.mode}`}
-                    type="button"
-                    onClick={() => void loadBattle(item.slug, item.lang)}
-                    className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left transition hover:border-blue-300 hover:bg-white"
+                    draggable
+                    onDragStart={() => setDragIdx(idx)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragOverIdx(idx);
+                    }}
+                    onDragLeave={() => setDragOverIdx(null)}
+                    onDrop={() => handleDropHistory(idx)}
+                    onDragEnd={() => {
+                      setDragIdx(null);
+                      setDragOverIdx(null);
+                    }}
+                    className={`flex items-start justify-between gap-2 rounded-xl border bg-slate-50 p-4 text-left transition-all duration-200 ${
+                      isDragOver
+                        ? "translate-y-1 border-blue-500 bg-blue-50"
+                        : "border-slate-200 hover:border-blue-300 hover:bg-white"
+                    } ${dragIdx === idx ? "opacity-50" : "opacity-100"}`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-extrabold text-slate-900">
-                        {item.questionText}
-                      </span>
-                      {isUpdatedWeek && (
-                        <span className="shrink-0 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          새 측정 주!
+                    <button
+                      type="button"
+                      onClick={() => void loadBattle(item.slug, item.lang)}
+                      className="flex min-w-0 flex-1 flex-col gap-2 text-left"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-xs font-extrabold text-slate-900">
+                          {item.questionText}
                         </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-600">
-                      {item.mode === "swarm" ? "스웜" : "탱크"} 승자:{" "}
-                      <strong>{item.winnerShortName}</strong> ({item.winnerTopAnswer})
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      {`측정 주 ${item.weekStart} · ${item.playedAt}`}
-                    </p>
-                  </button>
+                        {isUpdatedWeek && (
+                          <span className="shrink-0 rounded bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            새 측정 주!
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        {item.mode === "swarm" ? "스웜" : "탱크"} 승자:{" "}
+                        <strong>{item.winnerShortName}</strong> ({item.winnerTopAnswer})
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {`측정 주 ${item.weekStart} · ${item.playedAt}`}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="기록 삭제"
+                      onClick={() => handleDeleteHistory(idx)}
+                      className="shrink-0 rounded-lg p-2 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 );
               })}
             </div>
@@ -724,7 +942,8 @@ export function BattleApp({
               실측 발견 · GenRank API v2 ({benchmarkData.measuredWeek})
             </p>
             <h2 className="text-base font-black text-slate-900 sm:text-lg">
-              한국 대표 질문 {benchmarkData.questionCount}개 · 답변 {benchmarkData.totalResponses}편을 뜯어보니
+              한국 대표 질문 <CountUpNumber value={benchmarkData.questionCount} />개 · 답변{" "}
+              <CountUpNumber value={benchmarkData.totalResponses} />편을 뜯어보니
             </h2>
           </div>
           <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">

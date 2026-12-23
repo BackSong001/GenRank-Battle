@@ -294,7 +294,7 @@ export function ResultCard({
         <button
           type="button"
           onClick={onReplay}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-white transition hover:opacity-90"
+          className="ux-btn flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-black text-white hover:opacity-90"
           style={{ backgroundColor: colors.primary }}
         >
           <RotateCcw className="h-4 w-4" />
@@ -303,14 +303,14 @@ export function ResultCard({
         <button
           type="button"
           onClick={onBackToMatchup}
-          className="min-h-[44px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+          className="ux-btn flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 hover:border-slate-300"
         >
           상성표 보기
         </button>
         <button
           type="button"
           onClick={handleShare}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-700 hover:border-slate-300"
+          className="ux-btn flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-bold text-slate-700 hover:border-slate-300"
         >
           <Share2 className="h-4 w-4" />
           {copied ? "복사됨!" : "단톡방 공유"}
@@ -319,7 +319,7 @@ export function ResultCard({
 
       {/* Detail Tabs: Other AIs vs Unified Top 10 Aggregate Ranking */}
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             data-testid="compare-others-btn"
@@ -375,7 +375,7 @@ export function ResultCard({
         {showOthers && detailTab === "others" && others.length > 0 && (
           <div
             data-testid="other-ai-list"
-            className="mt-2 grid gap-2 border-t border-slate-200 pt-2.5 sm:grid-cols-2"
+            className="ux-expand-in mt-2 grid gap-2 border-t border-slate-200 pt-2 sm:grid-cols-2"
           >
             {others.map((ai) => {
               const isExpanded = expandedIds.has(ai.modelId);
@@ -460,7 +460,7 @@ export function ResultCard({
         {showOthers && detailTab === "aggregate" && (
           <div
             data-testid="aggregate-ranking-list"
-            className="mt-2 flex flex-col gap-1.5 border-t border-slate-200 pt-2.5"
+            className="ux-expand-in mt-2 flex flex-col gap-2 border-t border-slate-200 pt-2"
           >
             <p className="px-1 text-[11px] text-slate-500">
               각 순위를 클릭하면 산출 근거(순위 점수 × GenRank 모델 가중치 합산)를 볼 수 있습니다.
@@ -518,7 +518,7 @@ export function ResultCard({
                   {isOpen && (
                     <div
                       data-testid={`agg-detail-${item.rank}`}
-                      className="border-t border-slate-100 bg-slate-50 px-3 py-2.5 text-xs"
+                      className="ux-expand-in border-t border-slate-100 bg-slate-50 p-4 text-xs"
                     >
                       <p className="mb-1.5 font-bold text-slate-700">
                         산출 근거 · 공식: (11 - 순위) × GenRank 가중치
