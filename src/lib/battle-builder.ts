@@ -38,6 +38,23 @@ export const DEFAULT_UNIT_COUNT = 40;
 export const MIN_UNIT_COUNT = 10;
 export const MAX_TOTAL_UNITS = 300;
 
+const GENRANK_LOCALE_MAP: Record<LanguageCode, string> = {
+  ko: "ko-kr",
+  en: "en-us",
+  ja: "ja-jp",
+};
+
+/**
+ * Build the direct GenRank.com question page URL for a given slug and language.
+ */
+export function getGenRankQuestionUrl(
+  slug: string,
+  language: LanguageCode = "ko"
+): string {
+  const locale = GENRANK_LOCALE_MAP[language] ?? "ko-kr";
+  return `https://www.genrank.com/${locale}/q/${encodeURIComponent(slug)}`;
+}
+
 /**
  * Unified default unit count (40 per AI).
  * Optional custom count is clamped to >= MIN_UNIT_COUNT.

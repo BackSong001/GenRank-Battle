@@ -8,6 +8,7 @@ import { ResultCard } from "@/components/ResultCard";
 import { TankArena } from "@/components/TankArena";
 import {
   applyCustomUnitCounts,
+  getGenRankQuestionUrl,
   rotateFactions,
 } from "@/lib/battle-builder";
 import type {
@@ -107,7 +108,13 @@ export default function HomePage() {
         if (cancelled) return;
         const list = (fData.questions ?? []) as FeaturedQuestion[];
         setFeatured(list);
-        if (list.length > 0) {
+        const urlSlug =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("q")?.trim()
+            : null;
+        if (urlSlug) {
+          void loadBattle(urlSlug, lang);
+        } else if (list.length > 0) {
           void loadBattle(list[0].slug, lang);
         }
       } catch {
@@ -436,6 +443,9 @@ export default function HomePage() {
           winnerIndices.length > 0 && (
             <ResultCard
               questionText={battle.question.text}
+              slug={battle.question.slug}
+              lang={lang}
+              weekStart={battle.question.weekStart}
               factions={
                 activeTab === "swarm" ? activeSwarmFactions : battle.factions
               }
@@ -452,16 +462,39 @@ export default function HomePage() {
 
       {/* Footer Attribution */}
       <footer className="mt-auto border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
+        {battle?.question.weekStart && (
+          <span
+            data-testid="footer-week-start"
+            className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700"
+          >
+            측정 주: {battle.question.weekStart}
+          </span>
+        )}
         Source:{" "}
         <a
-          href="https://www.genrank.com"
+          href={
+            battle?.question.slug
+              ? getGenRankQuestionUrl(battle.question.slug, lang)
+              : "https://www.genrank.com"
+          }
           target="_blank"
           rel="noopener noreferrer"
           className="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2 hover:text-blue-600"
         >
-          GenRank.com
-        </a>{" "}
-        · 6 AI Search Results Battle Suite
+          GenRank.com{battle?.question.slug ? " 원본 질문" : ""}
+        </a>
+        {battle?.question.slug && (
+          <>
+            {" · "}
+            <a
+              href={`/q/${encodeURIComponent(battle.question.slug)}?lang=${lang}`}
+              className="font-semibold text-blue-600 underline decoration-blue-200 underline-offset-2 hover:text-blue-500"
+            >
+              질문 요약 페이지
+            </a>
+          </>
+        )}
+        {" · "}6 AI Search Results Battle Suite
         {battle?.source === "snapshot" && (
           <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
             오프라인 스냅샷 모드

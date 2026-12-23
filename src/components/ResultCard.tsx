@@ -12,12 +12,18 @@ import {
   Trophy,
 } from "lucide-react";
 import colors from "@/data/colors.json";
-import { buildAggregateRankings } from "@/lib/battle-builder";
-import type { AiFaction } from "@/lib/genrank-types";
+import {
+  buildAggregateRankings,
+  getGenRankQuestionUrl,
+} from "@/lib/battle-builder";
+import type { AiFaction, LanguageCode } from "@/lib/genrank-types";
 import { BrandIcon } from "./BrandIcon";
 
 interface ResultCardProps {
   questionText: string;
+  slug?: string;
+  lang?: LanguageCode;
+  weekStart?: string;
   factions: AiFaction[];
   winnerIndices: number[];
   elapsedSec: number;
@@ -29,6 +35,9 @@ type DetailTab = "others" | "aggregate";
 
 export function ResultCard({
   questionText,
+  slug,
+  lang = "ko",
+  weekStart,
   factions,
   winnerIndices,
   elapsedSec,
@@ -444,17 +453,35 @@ export function ResultCard({
         )}
       </div>
 
-      <p className="text-center text-xs text-slate-500">
-        Source:{" "}
-        <a
-          href="https://www.genrank.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2 hover:text-blue-600"
-        >
-          GenRank.com
-        </a>
-      </p>
+      <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-xs text-slate-500">
+        {weekStart && (
+          <span
+            data-testid="result-week-start"
+            className="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700"
+          >
+            측정 주: {weekStart}
+          </span>
+        )}
+        <span>
+          Source:{" "}
+          <a
+            href={slug ? getGenRankQuestionUrl(slug, lang) : "https://www.genrank.com"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-2 hover:text-blue-600"
+          >
+            GenRank.com{slug ? " 원본 질문" : ""}
+          </a>
+        </span>
+        {slug && (
+          <a
+            href={`/q/${encodeURIComponent(slug)}?lang=${lang}`}
+            className="font-semibold text-blue-600 underline decoration-blue-200 underline-offset-2 hover:text-blue-500"
+          >
+            질문 요약 페이지
+          </a>
+        )}
+      </div>
     </div>
   );
 }
