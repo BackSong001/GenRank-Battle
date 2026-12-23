@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GenRankApiError, getBattleBySlug, isValidLanguage } from "@/lib/genrank";
 
+export const runtime = "edge";
+
 const SLUG_RE = /^[a-zA-Z0-9\uAC00-\uD7A3_-]+$/;
 
 export async function GET(
