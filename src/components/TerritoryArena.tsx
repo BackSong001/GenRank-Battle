@@ -37,7 +37,7 @@ interface TerritoryArenaProps {
   factions: AiFaction[];
   slug: string;
   questionText: string;
-  onFinish: (winnerIndex: number, elapsedSec: number) => void;
+  onFinish: (winnerIndices: number[], elapsedSec: number) => void;
 }
 
 export function TerritoryArena({
@@ -133,7 +133,7 @@ export function TerritoryArena({
 
       if (sim.finished && !finishReportedRef.current && sim.winnerTeam !== null) {
         finishReportedRef.current = true;
-        onFinishRef.current(sim.winnerTeam, sim.elapsed);
+        onFinishRef.current([sim.winnerTeam], sim.elapsed);
       }
 
       rafId = requestAnimationFrame(loop);

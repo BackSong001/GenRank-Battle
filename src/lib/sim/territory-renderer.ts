@@ -1,5 +1,6 @@
 import colors from "@/data/colors.json";
 import { drawBrandMark } from "./brand-canvas";
+import { drawWinnerBanner } from "./winner-banner";
 import {
   TERR_ARENA_H,
   TERR_ARENA_W,
@@ -52,10 +53,13 @@ export function renderTerritorySimulation(
   ctx.clip();
   ctx.translate(sx, sy);
 
-  // Voronoi polygon cells
+  // Voronoi polygon cells (highlight winner's territory strongly when finished)
+  const pulse = 0.78 + Math.sin(performance.now() * 0.008) * 0.14;
   for (const c of sim.cells) {
     if (c.polygon.length < 3) continue;
     const f = sim.factions[c.owner];
+    const isWinnerCell = sim.finished && sim.winnerTeam === c.owner;
+
     ctx.beginPath();
     ctx.moveTo(c.polygon[0].x, c.polygon[0].y);
     for (let i = 1; i < c.polygon.length; i++) {
@@ -64,14 +68,32 @@ export function renderTerritorySimulation(
     ctx.closePath();
 
     ctx.fillStyle = f.color;
-    ctx.globalAlpha = c.flash > 0 ? 0.92 : 0.24;
+    ctx.globalAlpha = sim.finished
+      ? isWinnerCell
+        ? pulse
+        : 0.08
+      : c.flash > 0
+        ? 0.92
+        : 0.26;
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.78)";
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = isWinnerCell
+      ? "rgba(255, 255, 255, 0.95)"
+      : "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = isWinnerCell ? 3 : 2;
     ctx.stroke();
   }
+
+  // Impact spark particles
+  for (const p of sim.particles) {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 
   // Capture shockwave rings
   for (const r of sim.rings) {
@@ -205,10 +227,19 @@ export function renderTerritorySimulation(
     ctx.fillText(dead ? "OUT" : `${sim.counts[idx]}칸`, cx, 126);
   });
 
-  // Banner overlay
-  if (sim.banner) {
+  // Winner or Event Banner overlay
+  if (sim.finished && sim.winnerTeam !== null && sim.factions[sim.winnerTeam]) {
+    const w = sim.factions[sim.winnerTeam];
+    drawWinnerBanner(
+      ctx,
+      TERR_ARENA_W,
+      TERR_ARENA_H,
+      [w],
+      `${sim.counts[sim.winnerTeam]}칸 점령 · ${w.topAnswer}`
+    );
+  } else if (sim.banner) {
     const b = sim.banner;
-    const by = sim.finished ? TERR_ARENA_H * 0.52 : TERR_ARENA_H * 0.85;
+    const by = TERR_ARENA_H * 0.85;
     ctx.save();
     roundedRect(ctx, 64, by - 32, TERR_ARENA_W - 128, 64, 16);
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";

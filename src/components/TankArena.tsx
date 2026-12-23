@@ -24,7 +24,7 @@ interface TankArenaProps {
   factions: AiFaction[];
   slug: string;
   questionText: string;
-  onFinish: (winnerIndex: number, elapsedSec: number) => void;
+  onFinish: (winnerIndices: number[], elapsedSec: number) => void;
 }
 
 export function TankArena({ factions, slug, questionText, onFinish }: TankArenaProps) {
@@ -104,9 +104,9 @@ export function TankArena({ factions, slug, questionText, onFinish }: TankArenaP
         setHpList(sim.tanks.map((t) => t.hp));
       }
 
-      if (sim.finished && !finishReportedRef.current && sim.winnerTeam !== null) {
+      if (sim.finished && !finishReportedRef.current && sim.winnerTeams.length > 0) {
         finishReportedRef.current = true;
-        onFinishRef.current(sim.winnerTeam, sim.elapsed);
+        onFinishRef.current(sim.winnerTeams.slice(), sim.elapsed);
       }
 
       rafId = requestAnimationFrame(loop);

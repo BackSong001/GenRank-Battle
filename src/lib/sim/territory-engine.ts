@@ -87,6 +87,17 @@ export interface TerritoryRing {
   maxLife: number;
 }
 
+export interface TerritoryParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  color: string;
+  size: number;
+  life: number;
+  maxLife: number;
+}
+
 export interface TerritoryEvent {
   type: "CAPTURE" | "WIPED_OUT" | "NOVA" | "WINNER";
   team?: number;
@@ -103,12 +114,14 @@ export interface TerritorySimulation {
   units: TerritoryUnit[];
   orbs: TerritoryOrb[];
   rings: TerritoryRing[];
+  particles: TerritoryParticle[];
   abilityTimers: number[];
   elapsed: number;
   finished: boolean;
   winnerTeam: number | null;
   trauma: number;
   shakeTime: number;
+  hitStopUntil: number;
   banner: { text: string; color: string; remaining: number } | null;
   nextId: number;
   pendingEvents: TerritoryEvent[];
@@ -335,12 +348,14 @@ export function createTerritorySimulation(
     units,
     orbs: [],
     rings: [],
+    particles: [],
     abilityTimers: factions.map(() => 0.8 + rng() * 1.4),
     elapsed: 0,
     finished: false,
     winnerTeam: null,
     trauma: 0,
     shakeTime: 0,
+    hitStopUntil: 0,
     banner: null,
     nextId,
     pendingEvents: [],
@@ -405,6 +420,30 @@ export function drainTerritoryEvents(sim: TerritorySimulation): TerritoryEvent[]
   return copy;
 }
 
+function spawnSparks(
+  sim: TerritorySimulation,
+  x: number,
+  y: number,
+  color: string,
+  count: number
+) {
+  for (let i = 0; i < count; i++) {
+    if (sim.particles.length > 220) break;
+    const a = sim.rng() * Math.PI * 2;
+    const sp = 55 + sim.rng() * 165;
+    sim.particles.push({
+      x,
+      y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      color,
+      size: 2.5 + sim.rng() * 3,
+      life: 0.22 + sim.rng() * 0.22,
+      maxLife: 0.44,
+    });
+  }
+}
+
 export function stepTerritorySimulation(
   sim: TerritorySimulation,
   rawDt: number,
@@ -420,21 +459,38 @@ export function stepTerritorySimulation(
     if (sim.banner.remaining <= 0) sim.banner = null;
   }
 
-  const dt = realDt * speedMultiplier;
-  if (!sim.finished) sim.elapsed += dt;
-
-  // Decay cell flashes
+  // Decay cell flashes & rings/particles even after finished
   for (const c of sim.cells) {
     if (c.flash > 0) c.flash = Math.max(0, c.flash - realDt);
   }
-
-  // Update rings
   for (let i = sim.rings.length - 1; i >= 0; i--) {
     const r = sim.rings[i];
     r.life -= realDt;
     r.radius = r.maxRadius * (1 - Math.max(0, r.life / r.maxLife));
     if (r.life <= 0) sim.rings.splice(i, 1);
   }
+  for (let i = sim.particles.length - 1; i >= 0; i--) {
+    const p = sim.particles[i];
+    p.x += p.vx * realDt;
+    p.y += p.vy * realDt;
+    p.vx *= 0.92;
+    p.vy *= 0.92;
+    p.life -= realDt;
+    if (p.life <= 0) sim.particles.splice(i, 1);
+  }
+
+  // Freeze unit & orb motion once a winner is decided
+  if (sim.finished) return;
+
+  let timeScale = 1;
+  if (sim.hitStopUntil > 0) {
+    sim.hitStopUntil -= realDt;
+    if (sim.hitStopUntil > 0) timeScale = 0.25;
+    else sim.hitStopUntil = 0;
+  }
+
+  const dt = realDt * speedMultiplier * timeScale;
+  sim.elapsed += dt;
 
   // Update units
   const unitsToSpawn: TerritoryUnit[] = [];
@@ -481,6 +537,10 @@ export function stepTerritorySimulation(
       u.vy = (u.vy / sp) * targetSp;
     }
 
+    const prevX = u.x;
+    const prevY = u.y;
+    const prevCell = findCellAt(sim, prevX, prevY);
+
     u.x += u.vx * dt;
     u.y += u.vy * dt;
 
@@ -505,15 +565,38 @@ export function stepTerritorySimulation(
       hitWall = true;
     }
 
+    if (hitWall) {
+      spawnSparks(sim, u.x, u.y, sim.factions[u.team].color, 3);
+    }
+
     // Record leader trail
     if (u.isLeader) {
       u.trail.push({ x: u.x, y: u.y });
       if (u.trail.length > 22) u.trail.shift();
     }
 
-    // Capture cell underneath
+    // Border wall impact: hitting an enemy cell captures it AND bounces the unit back!
     const cell = findCellAt(sim, u.x, u.y);
     const captured = !sim.finished && captureCell(sim, cell, u.team);
+    if (captured && cell.id !== prevCell.id) {
+      const dx = u.x - prevX;
+      const dy = u.y - prevY;
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        u.vx = -u.vx;
+      } else {
+        u.vy = -u.vy;
+      }
+      // Nudge slightly back toward previous position with tiny jitter so it doesn't stall
+      const jitter = (sim.rng() - 0.5) * 28;
+      u.vx += jitter;
+      u.vy += (sim.rng() - 0.5) * 28;
+      const sp = Math.hypot(u.vx, u.vy) || 1;
+      const targetSp = u.isLeader ? 215 : 190;
+      u.vx = (u.vx / sp) * targetSp;
+      u.vy = (u.vy / sp) * targetSp;
+      spawnSparks(sim, u.x, u.y, sim.factions[u.team].color, 5);
+      sim.trauma = Math.min(1, sim.trauma + 0.12);
+    }
 
     // SPLITS: every 5 bounces/captures spawns a mini splitter
     if (trait === "SPLITS" && (hitWall || captured) && !sim.finished) {
@@ -619,6 +702,49 @@ export function stepTerritorySimulation(
   }
 
   for (const nu of unitsToSpawn) sim.units.push(nu);
+
+  // Unit-vs-unit elastic collisions for crunchy reference-video feel
+  for (let i = 0; i < sim.units.length; i++) {
+    for (let j = i + 1; j < sim.units.length; j++) {
+      const a = sim.units[i];
+      const b = sim.units[j];
+      if (a.team === b.team) continue;
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const minD = a.radius + b.radius;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= minD * minD || d2 < 0.001) continue;
+
+      const d = Math.sqrt(d2);
+      const nx = dx / d;
+      const ny = dy / d;
+      const overlap = (minD - d) * 0.52;
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
+
+      const rvx = b.vx - a.vx;
+      const rvy = b.vy - a.vy;
+      const vn = rvx * nx + rvy * ny;
+      if (vn < 0) {
+        const impulse = -vn * 1.05;
+        a.vx -= impulse * nx;
+        a.vy -= impulse * ny;
+        b.vx += impulse * nx;
+        b.vy += impulse * ny;
+      }
+
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      spawnSparks(sim, mx, my, sim.factions[a.team].color, 5);
+      spawnSparks(sim, mx, my, sim.factions[b.team].color, 5);
+      sim.trauma = Math.min(1, sim.trauma + 0.24);
+      if (a.isLeader && b.isLeader) {
+        sim.hitStopUntil = Math.max(sim.hitStopUntil, 0.025);
+      }
+    }
+  }
 
   // Update orbs
   for (let i = sim.orbs.length - 1; i >= 0; i--) {

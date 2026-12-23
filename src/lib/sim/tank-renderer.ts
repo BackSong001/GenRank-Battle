@@ -1,5 +1,6 @@
 import colors from "@/data/colors.json";
 import { drawBrandMark } from "./brand-canvas";
+import { drawWinnerBanner } from "./winner-banner";
 import {
   TANK_ARENA_H,
   TANK_ARENA_W,
@@ -221,10 +222,17 @@ export function renderTankSimulation(
     ctx.fillText(f.shortName, cx, 109);
   });
 
-  // Banner overlay
-  if (sim.banner) {
+  // Winner or Event Banner overlay
+  if (sim.finished && sim.winnerTeams.length > 0) {
+    const winners = sim.winnerTeams
+      .map((idx) => sim.factions[idx])
+      .filter((f): f is NonNullable<typeof f> => Boolean(f));
+    const sub =
+      winners.length === 1 ? winners[0].topAnswer : "동시 사망 공동 승리!";
+    drawWinnerBanner(ctx, TANK_ARENA_W, TANK_ARENA_H, winners, sub);
+  } else if (sim.banner) {
     const b = sim.banner;
-    const by = sim.finished ? TANK_ARENA_H * 0.52 : TANK_ARENA_H * 0.85;
+    const by = TANK_ARENA_H * 0.85;
     ctx.save();
     roundedRect(ctx, 84, by - 30, TANK_ARENA_W - 168, 60, 16);
     ctx.fillStyle = "rgba(15, 23, 42, 0.92)";

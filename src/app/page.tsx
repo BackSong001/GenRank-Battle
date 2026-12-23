@@ -57,7 +57,7 @@ export default function HomePage() {
   const [blindMode, setBlindMode] = useState(true);
   const [battleRunKey, setBattleRunKey] = useState(1);
 
-  const [winnerIndex, setWinnerIndex] = useState<number | null>(null);
+  const [winnerIndices, setWinnerIndices] = useState<number[]>([]);
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const loadBattle = useCallback(
@@ -84,7 +84,7 @@ export default function HomePage() {
           factions,
           totalUnits: factions.reduce((sum, f) => sum + f.unitCount, 0),
         });
-        setWinnerIndex(null);
+        setWinnerIndices([]);
         setPhase("pick");
       } catch (err) {
         setErrorMsg(
@@ -138,7 +138,7 @@ export default function HomePage() {
 
   const handleTabChange = (nextTab: GameTab) => {
     setActiveTab(nextTab);
-    setWinnerIndex(null);
+    setWinnerIndices([]);
     setPhase("pick");
   };
 
@@ -191,22 +191,22 @@ export default function HomePage() {
   };
 
   const handleStartSwarm = () => {
-    setWinnerIndex(null);
+    setWinnerIndices([]);
     setBattleRunKey((k) => k + 1);
     setPhase("battle");
   };
 
   const handleFinishSwarm = useCallback(
     (winner: number, _finalCounts: number[], elapsed: number) => {
-      setWinnerIndex(winner);
+      setWinnerIndices([winner]);
       setElapsedSec(elapsed);
       setPhase("result");
     },
     []
   );
 
-  const handleFinishArenaMode = useCallback((winner: number, elapsed: number) => {
-    setWinnerIndex(winner);
+  const handleFinishArenaMode = useCallback((winners: number[], elapsed: number) => {
+    setWinnerIndices(winners);
     setElapsedSec(elapsed);
     setPhase("result");
   }, []);
@@ -441,11 +441,11 @@ export default function HomePage() {
         {!loadingBattle &&
           battle &&
           phase === "result" &&
-          winnerIndex !== null && (
+          winnerIndices.length > 0 && (
             <ResultCard
               questionText={battle.question.text}
               factions={battle.factions}
-              winnerIndex={winnerIndex}
+              winnerIndices={winnerIndices}
               elapsedSec={elapsedSec}
               onReplay={() => {
                 if (activeTab === "swarm") handleStartSwarm();

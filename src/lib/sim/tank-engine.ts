@@ -76,6 +76,7 @@ export interface TankSimulation {
   elapsed: number;
   finished: boolean;
   winnerTeam: number | null;
+  winnerTeams: number[];
   overdrive: boolean;
   trauma: number;
   shakeTime: number;
@@ -193,6 +194,7 @@ export function createTankSimulation(
     elapsed: 0,
     finished: false,
     winnerTeam: null,
+    winnerTeams: [],
     overdrive: false,
     trauma: 0,
     shakeTime: 0,
@@ -261,6 +263,20 @@ export function stepTankSimulation(
     if (sim.banner.remaining <= 0) sim.banner = null;
   }
 
+  // Once finished, freeze all tanks and bullets completely so stray bullets never kill the winner.
+  if (sim.finished) {
+    for (let i = sim.particles.length - 1; i >= 0; i--) {
+      const p = sim.particles[i];
+      p.x += p.vx * realDt;
+      p.y += p.vy * realDt;
+      p.vx *= 0.93;
+      p.vy *= 0.93;
+      p.life -= realDt;
+      if (p.life <= 0) sim.particles.splice(i, 1);
+    }
+    return;
+  }
+
   let timeScale = 1;
   if (sim.hitStopUntil > 0) {
     sim.hitStopUntil -= realDt;
@@ -270,16 +286,15 @@ export function stepTankSimulation(
 
   const dt = realDt * speedMultiplier * timeScale;
 
-  if (!sim.finished) {
-    sim.elapsed += dt;
-    if (sim.elapsed >= 20 && !sim.overdrive) {
-      sim.overdrive = true;
-      sim.banner = { text: "OVERDRIVE!", color: "#DC2626", remaining: 1.5 };
-      pushEvent(sim, { type: "OVERDRIVE", label: "OVERDRIVE!", color: "#DC2626" });
-    }
+  sim.elapsed += dt;
+  if (sim.elapsed >= 20 && !sim.overdrive) {
+    sim.overdrive = true;
+    sim.banner = { text: "OVERDRIVE!", color: "#DC2626", remaining: 1.5 };
+    pushEvent(sim, { type: "OVERDRIVE", label: "OVERDRIVE!", color: "#DC2626" });
   }
 
   const aliveTanks = sim.tanks.filter((t) => t.alive);
+  const prevAliveTeams = aliveTanks.map((t) => t.team);
 
   // Move tanks & fire bullets
   for (const t of aliveTanks) {
@@ -538,35 +553,43 @@ export function stepTankSimulation(
     if (p.life <= 0) sim.particles.splice(i, 1);
   }
 
-  // Winner check
-  if (!sim.finished) {
-    const survivors = sim.tanks.filter((t) => t.alive);
-    if (survivors.length === 1) {
-      sim.finished = true;
-      sim.winnerTeam = survivors[0].team;
-      const w = sim.factions[sim.winnerTeam];
-      sim.banner = {
-        text: `${w.shortName.toUpperCase()} WINS!`,
-        color: w.color,
-        remaining: 99,
-      };
-      spawnParticles(sim, survivors[0].x, survivors[0].y, w.color, 34, 60, 220);
-      pushEvent(sim, {
-        type: "WINNER",
-        team: sim.winnerTeam,
-        label: `${w.shortName} WINS!`,
-        color: w.color,
-      });
-    } else if (survivors.length === 0) {
-      // Mutual destruction tiebreaker: pick highest remaining/initial index
-      sim.finished = true;
-      sim.winnerTeam = 0;
-      pushEvent(sim, {
-        type: "WINNER",
-        team: 0,
-        label: `${sim.factions[0].shortName} WINS!`,
-        color: sim.factions[0].color,
-      });
-    }
+  // Winner check (supports joint victory when last survivors die in the same tick)
+  const survivors = sim.tanks.filter((t) => t.alive);
+  if (survivors.length === 1) {
+    sim.finished = true;
+    sim.winnerTeam = survivors[0].team;
+    sim.winnerTeams = [survivors[0].team];
+    sim.bullets = [];
+    const w = sim.factions[sim.winnerTeam];
+    sim.banner = {
+      text: `${w.shortName.toUpperCase()} WINS!`,
+      color: w.color,
+      remaining: 99,
+    };
+    spawnParticles(sim, survivors[0].x, survivors[0].y, w.color, 34, 60, 220);
+    pushEvent(sim, {
+      type: "WINNER",
+      team: sim.winnerTeam,
+      label: `${w.shortName} WINS!`,
+      color: w.color,
+    });
+  } else if (survivors.length === 0) {
+    const joint = prevAliveTeams.length > 0 ? prevAliveTeams : [0];
+    sim.finished = true;
+    sim.winnerTeam = joint[0];
+    sim.winnerTeams = joint;
+    sim.bullets = [];
+    const names = joint.map((idx) => sim.factions[idx]?.shortName).filter(Boolean).join(" & ");
+    sim.banner = {
+      text: `${names} JOINT WIN!`,
+      color: "#F59E0B",
+      remaining: 99,
+    };
+    pushEvent(sim, {
+      type: "WINNER",
+      team: joint[0],
+      label: `${names} 공동 승리!`,
+      color: "#F59E0B",
+    });
   }
 }
