@@ -111,9 +111,20 @@ export function createSimulation(
   const cy = (BASE_TOP + BASE_BOTTOM) / 2;
   const spawnRingRadius = Math.min(BASE_RIGHT - BASE_LEFT, BASE_BOTTOM - BASE_TOP) * 0.31;
 
+  // Shuffle starting angular positions every match so spawn locations are randomized
+  const slotOrder = factions.map((_, idx) => idx);
+  for (let i = slotOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = slotOrder[i];
+    slotOrder[i] = slotOrder[j];
+    slotOrder[j] = tmp;
+  }
+  const angleOffset = rng() * Math.PI * 2;
+
   let nextId = 1;
   factions.forEach((faction, teamIndex) => {
-    const baseAngle = -Math.PI / 2 + (teamIndex * Math.PI * 2) / factions.length;
+    const slot = slotOrder[teamIndex];
+    const baseAngle = angleOffset + (slot * Math.PI * 2) / factions.length;
     const clusterX = cx + Math.cos(baseAngle) * spawnRingRadius;
     const clusterY = cy + Math.sin(baseAngle) * spawnRingRadius;
 

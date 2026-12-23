@@ -34,13 +34,97 @@ const FALLBACK_COLORS = [
   "#A855F7",
 ];
 
+export const DEFAULT_UNIT_COUNT = 40;
+export const MIN_UNIT_COUNT = 10;
+export const MAX_TOTAL_UNITS = 300;
+
 /**
- * GenRank model weight -> initial swarm unit count.
- * Formula: 20 + Math.round(weight * 120)
+ * Unified default unit count (40 per AI).
+ * Optional custom count is clamped to >= MIN_UNIT_COUNT.
  */
-export function calculateUnitCount(weight: number): number {
-  const safeWeight = Number.isFinite(weight) && weight > 0 ? weight : 0.15;
-  return 20 + Math.round(safeWeight * 120);
+export function calculateUnitCount(customCount?: number): number {
+  if (typeof customCount === "number" && Number.isFinite(customCount)) {
+    return Math.max(MIN_UNIT_COUNT, Math.round(customCount));
+  }
+  return DEFAULT_UNIT_COUNT;
+}
+
+/**
+ * Rotate faction order clockwise and recompute symmetric matchup indices.
+ */
+export function rotateFactions(
+  factions: AiFaction[],
+  steps = 1
+): AiFaction[] {
+  const n = factions.length;
+  if (n <= 1) return factions;
+  const shift = ((steps % n) + n) % n;
+  if (shift === 0) return factions;
+
+  const rotated = factions.map((_, i) => factions[(i - shift + n) % n]);
+  return rotated.map((f, index) => {
+    const winsAgainst: number[] = [];
+    const losesAgainst: number[] = [];
+    const drawsAgainst: number[] = [];
+    for (let other = 0; other < n; other++) {
+      const outcome = resolveMatchup(index, other, n);
+      if (outcome === "win") winsAgainst.push(other);
+      else if (outcome === "lose") losesAgainst.push(other);
+      else if (outcome === "draw") drawsAgainst.push(other);
+    }
+    return { ...f, index, winsAgainst, losesAgainst, drawsAgainst };
+  });
+}
+
+/**
+ * Validate and normalize custom unit counts per faction.
+ * Guarantees each AI >= MIN_UNIT_COUNT and total <= MAX_TOTAL_UNITS.
+ */
+export function validateCustomUnitCounts(
+  factions: AiFaction[],
+  countsByModelId: Record<string, number>
+): { valid: boolean; total: number; counts: Record<string, number>; error: string | null } {
+  const counts: Record<string, number> = {};
+  let total = 0;
+  let hasUnderMin = false;
+
+  for (const f of factions) {
+    const raw = countsByModelId[f.modelId];
+    const val = Number.isFinite(raw) ? Math.round(raw) : DEFAULT_UNIT_COUNT;
+    if (val < MIN_UNIT_COUNT) hasUnderMin = true;
+    counts[f.modelId] = val;
+    total += val;
+  }
+
+  if (hasUnderMin) {
+    return {
+      valid: false,
+      total,
+      counts,
+      error: `각 AI 유닛 수는 최소 ${MIN_UNIT_COUNT}개 이상이어야 합니다.`,
+    };
+  }
+  if (total > MAX_TOTAL_UNITS) {
+    return {
+      valid: false,
+      total,
+      counts,
+      error: `전체 유닛 합계는 최대 ${MAX_TOTAL_UNITS}개까지만 가능합니다. (현재 ${total}개)`,
+    };
+  }
+  return { valid: true, total, counts, error: null };
+}
+
+export function applyCustomUnitCounts(
+  factions: AiFaction[],
+  countsByModelId: Record<string, number>
+): AiFaction[] {
+  const check = validateCustomUnitCounts(factions, countsByModelId);
+  if (!check.valid) return factions;
+  return factions.map((f) => ({
+    ...f,
+    unitCount: check.counts[f.modelId] ?? DEFAULT_UNIT_COUNT,
+  }));
 }
 
 /**
@@ -162,7 +246,7 @@ export function buildSixAiBattle(
       provider: model.provider,
       color: visual.color,
       weight: model.weight,
-      unitCount: calculateUnitCount(model.weight),
+      unitCount: calculateUnitCount(),
       topAnswer: extractTopAnswer(sortedEntities, resp.response_text),
       responseText: resp.response_text ?? "",
       entities: sortedEntities.slice(0, 10),
