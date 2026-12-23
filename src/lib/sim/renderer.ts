@@ -54,7 +54,7 @@ export function renderSimulation(
   drawRoundedRect(ctx, arenaX, arenaY, arenaW, arenaH, 20);
   ctx.clip();
 
-  // Inner light arena background
+  // Inner dark neon arena background
   const bgGrad = ctx.createRadialGradient(
     arenaCenterX,
     arenaCenterY,
@@ -63,7 +63,7 @@ export function renderSimulation(
     arenaCenterY,
     arenaH * 0.65
   );
-  bgGrad.addColorStop(0, colors.surface);
+  bgGrad.addColorStop(0, "#111827");
   bgGrad.addColorStop(1, colors.arena.surface);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(arenaX, arenaY, arenaW, arenaH);
@@ -202,16 +202,16 @@ export function renderSimulation(
   drawRoundedRect(ctx, arenaX, arenaY, arenaW, arenaH, 20);
   ctx.stroke();
 
-  // Embedded Top Header (clean GenRank light bar, included in 9:16 WebM recordings)
+  // Embedded Top Header (deep OLED dark neon bar)
   ctx.fillStyle = colors.arena.backdrop;
   ctx.fillRect(0, 0, ARENA_WIDTH, HEADER_HEIGHT);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "900 30px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = colors.accent;
+  ctx.fillStyle = "#FACC15";
   ctx.fillText("6 AI Battle.", ARENA_WIDTH * 0.32, 34);
-  ctx.fillStyle = colors.text;
+  ctx.fillStyle = "#F8FAFC";
   ctx.fillText("Last one left wins.", ARENA_WIDTH * 0.64, 34);
 
   // 6 AI Live Counter Row
@@ -223,33 +223,33 @@ export function renderSimulation(
     const eliminated = count === 0;
 
     drawRoundedRect(ctx, 18 + colW * idx + 3, 62, colW - 6, 60, 12);
-    ctx.fillStyle = eliminated ? colors.surfaceMuted : colors.surface;
+    ctx.fillStyle = eliminated ? "#0B0F19" : "#0F172A";
     ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = eliminated ? colors.border : f.color;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = eliminated ? "#1E293B" : f.color;
     ctx.stroke();
 
     // Brand logo badge
     ctx.beginPath();
     ctx.arc(cx - colW * 0.22, 82, 12, 0, Math.PI * 2);
-    ctx.fillStyle = eliminated ? "#94A3B8" : f.color;
+    ctx.fillStyle = eliminated ? "#334155" : f.color;
     ctx.fill();
 
     if (eliminated) {
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = "#94A3B8";
       ctx.font = "900 10px system-ui, sans-serif";
       ctx.fillText("X", cx - colW * 0.22, 82);
     } else {
-      drawBrandMark(ctx, f.modelId, cx - colW * 0.22, 82, 8.2, "#FFFFFF");
+      drawBrandMark(ctx, f.modelId, cx - colW * 0.22, 82, 8.2, "#05070B");
     }
 
     // Count number
-    ctx.fillStyle = eliminated ? "#94A3B8" : colors.text;
+    ctx.fillStyle = eliminated ? "#475569" : "#F8FAFC";
     ctx.font = "900 22px system-ui, sans-serif";
     ctx.fillText(String(count), cx + colW * 0.16, 83);
 
     // Short AI Name
-    ctx.fillStyle = eliminated ? "#94A3B8" : colors.textSecondary;
+    ctx.fillStyle = eliminated ? "#475569" : "#CBD5E1";
     ctx.font = "700 10px system-ui, sans-serif";
     ctx.fillText(f.shortName, cx, 109);
   });

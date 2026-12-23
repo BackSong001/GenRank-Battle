@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Crosshair, Grid2x2, Loader2, MapPin, Search, Swords } from "lucide-react";
 import { BattleArena } from "@/components/BattleArena";
 import { HexMatchup } from "@/components/HexMatchup";
@@ -209,6 +209,11 @@ export default function HomePage() {
     setPhase("result");
   }, []);
 
+  const activeSwarmFactions = useMemo(
+    () => (battle ? rotateFactions(battle.factions, rotationSteps) : []),
+    [battle, rotationSteps]
+  );
+
   const hasEmptySearch = searchResults !== null && searchResults.length === 0;
   const visibleQuestions =
     searchResults && searchResults.length > 0 ? searchResults : featured;
@@ -407,7 +412,7 @@ export default function HomePage() {
           activeTab === "swarm" &&
           (phase === "battle" || phase === "result") && (
             <BattleArena
-              factions={rotateFactions(battle.factions, rotationSteps)}
+              factions={activeSwarmFactions}
               battleRunKey={battleRunKey}
               slug={battle.question.slug}
               onFinish={handleFinishSwarm}
@@ -444,9 +449,7 @@ export default function HomePage() {
             <ResultCard
               questionText={battle.question.text}
               factions={
-                activeTab === "swarm"
-                  ? rotateFactions(battle.factions, rotationSteps)
-                  : battle.factions
+                activeTab === "swarm" ? activeSwarmFactions : battle.factions
               }
               winnerIndices={winnerIndices}
               elapsedSec={elapsedSec}

@@ -403,7 +403,7 @@ function captureCell(sim: TerritorySimulation, cell: VoronoiCell, newOwner: numb
     const f = sim.factions[oldOwner];
     sim.units = sim.units.filter((u) => u.team !== oldOwner);
     sim.orbs = sim.orbs.filter((o) => o.team !== oldOwner);
-    sim.trauma = Math.min(0.6, sim.trauma + 0.28);
+    sim.trauma = Math.min(0.85, sim.trauma + 0.36);
     sim.banner = {
       text: `${f.shortName.toUpperCase()} WIPED OUT`,
       color: f.color,
@@ -603,6 +603,7 @@ export function stepTerritorySimulation(
       u.vx = (u.vx / sp) * targetSp;
       u.vy = (u.vy / sp) * targetSp;
       spawnSparks(sim, u.x, u.y, sim.factions[u.team].color, 5);
+      sim.trauma = Math.min(0.45, sim.trauma + 0.04);
     }
 
     // SPLITS: every 5 bounces/captures spawns a mini splitter
@@ -746,7 +747,7 @@ export function stepTerritorySimulation(
       const my = (a.y + b.y) / 2;
       spawnSparks(sim, mx, my, sim.factions[a.team].color, 5);
       spawnSparks(sim, mx, my, sim.factions[b.team].color, 5);
-      sim.trauma = Math.min(0.6, sim.trauma + 0.08);
+      sim.trauma = Math.min(0.7, sim.trauma + 0.14);
       if (a.isLeader && b.isLeader) {
         sim.hitStopUntil = Math.max(sim.hitStopUntil, 0.02);
       }

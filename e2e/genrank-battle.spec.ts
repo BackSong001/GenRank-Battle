@@ -76,8 +76,12 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
     await expect(page.getByTestId("speed-toggle-btn")).toContainText("2x");
     await page.getByTestId("mute-toggle-btn").click();
 
-    // TC-WEB-04: Wait for winner ResultCard (with 2x speed, finishes well within 35s)
+    // TC-WEB-04: Wait for winner ResultCard and confirm it does NOT reset/restart
     await expect(page.getByTestId("result-card")).toBeVisible({ timeout: 35_000 });
+    const winnerText = await page.getByTestId("result-card").innerText();
+    await page.waitForTimeout(1200);
+    await expect(page.getByTestId("result-card")).toBeVisible();
+    expect(await page.getByTestId("result-card").innerText()).toBe(winnerText);
     await expect(page.getByTestId("result-card")).toContainText("Source: GenRank.com");
 
     // TC-WEB-05: Expand other AIs comparison accordion

@@ -41,7 +41,7 @@ export function renderTerritorySimulation(
   ctx.fillStyle = colors.arena.backdrop;
   ctx.fillRect(0, 0, TERR_ARENA_W, TERR_ARENA_H);
 
-  const shake = sim.trauma * sim.trauma * 4;
+  const shake = sim.trauma * sim.trauma * 6;
   const sx = shake > 0.1 ? Math.sin(sim.shakeTime * 1.7) * shake : 0;
   const sy = shake > 0.1 ? Math.sin(sim.shakeTime * 2.3) * shake : 0;
 
@@ -53,8 +53,8 @@ export function renderTerritorySimulation(
   ctx.clip();
   ctx.translate(sx, sy);
 
-  // Voronoi polygon cells (highlight winner's territory strongly when finished)
-  const pulse = 0.78 + Math.sin(performance.now() * 0.008) * 0.14;
+  // Voronoi polygon cells (deep neon tint on dark OLED board, reference video look)
+  const pulse = 0.72 + Math.sin(performance.now() * 0.008) * 0.16;
   for (const c of sim.cells) {
     if (c.polygon.length < 3) continue;
     const f = sim.factions[c.owner];
@@ -73,15 +73,15 @@ export function renderTerritorySimulation(
         ? pulse
         : 0.08
       : c.flash > 0
-        ? 0.92
-        : 0.26;
+        ? 0.9
+        : 0.34;
     ctx.fill();
     ctx.globalAlpha = 1;
 
     ctx.strokeStyle = isWinnerCell
       ? "rgba(255, 255, 255, 0.95)"
-      : "rgba(255, 255, 255, 0.85)";
-    ctx.lineWidth = isWinnerCell ? 3 : 2;
+      : "rgba(255, 255, 255, 0.16)";
+    ctx.lineWidth = isWinnerCell ? 3 : 1.25;
     ctx.stroke();
   }
 
@@ -163,19 +163,19 @@ export function renderTerritorySimulation(
   roundedRect(ctx, TERR_LEFT, TERR_TOP, arenaW, arenaH, 20);
   ctx.stroke();
 
-  // Embedded Top Header
+  // Embedded Top Header (deep OLED dark neon bar matching reference video)
   ctx.fillStyle = colors.arena.backdrop;
   ctx.fillRect(0, 0, TERR_ARENA_W, TERR_HEADER_H);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "900 28px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = colors.text;
+  ctx.fillStyle = "#F8FAFC";
   ctx.fillText("WHO TAKES THE BOARD?", TERR_ARENA_W / 2 - 42, 30);
 
   const remain = Math.max(0, Math.ceil(TERR_MAX_TIME - sim.elapsed));
   ctx.font = "800 18px system-ui, sans-serif";
-  ctx.fillStyle = remain <= 10 ? colors.negative : colors.accent;
+  ctx.fillStyle = remain <= 10 ? "#F43F5E" : "#FACC15";
   ctx.fillText(`${remain}s`, TERR_ARENA_W - 56, 30);
 
   // Stacked live territory bar (reference video style)
@@ -196,7 +196,7 @@ export function renderTerritorySimulation(
     ctx.fillStyle = f.color;
     ctx.fillRect(curX, barY, segW + 0.5, barH);
     if (segW >= 32) {
-      ctx.fillStyle = "#FFFFFF";
+      ctx.fillStyle = "#05070B";
       ctx.font = "900 14px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(String(count), curX + segW / 2, barY + barH / 2 + 1);
@@ -205,24 +205,24 @@ export function renderTerritorySimulation(
   });
   ctx.restore();
 
-  // 6 AI Trait badges row
+  // 6 AI Trait badges row (dark framed neon border cards)
   const n = sim.factions.length;
   const colW = (TERR_ARENA_W - 36) / Math.max(1, n);
   sim.factions.forEach((f, idx) => {
     const cx = 18 + colW * idx + colW / 2;
     const dead = sim.eliminated[idx];
     roundedRect(ctx, 18 + colW * idx + 3, 96, colW - 6, 42, 10);
-    ctx.fillStyle = dead ? colors.surfaceMuted : colors.surface;
+    ctx.fillStyle = dead ? "#0B0F19" : "#0F172A";
     ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = dead ? colors.border : f.color;
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = dead ? "#1E293B" : f.color;
     ctx.stroke();
 
-    ctx.fillStyle = dead ? "#94A3B8" : f.color;
+    ctx.fillStyle = dead ? "#475569" : f.color;
     ctx.font = "900 10px system-ui, sans-serif";
     ctx.fillText(sim.traits[idx] ?? "", cx, 110);
 
-    ctx.fillStyle = dead ? "#94A3B8" : colors.text;
+    ctx.fillStyle = dead ? "#475569" : "#F8FAFC";
     ctx.font = "800 11px system-ui, sans-serif";
     ctx.fillText(dead ? "OUT" : `${sim.counts[idx]}칸`, cx, 126);
   });
