@@ -14,6 +14,7 @@ import {
   Search,
   Swords,
 } from "lucide-react";
+import benchmarkData from "@/data/korean-benchmark.json";
 import { BattleArena } from "@/components/BattleArena";
 import { DataInsightsCard } from "@/components/DataInsightsCard";
 import { HexMatchup } from "@/components/HexMatchup";
@@ -711,6 +712,84 @@ export function BattleApp({
           )}
         </section>
       </main>
+
+      {/* Real Multi-Question Measured Findings (2026-12-20, 6 questions x 6 AIs = 36 responses) */}
+      <section
+        data-testid="cross-question-benchmark"
+        className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-3 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <p className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700">
+              실측 발견 · GenRank API v2 ({benchmarkData.measuredWeek})
+            </p>
+            <h2 className="text-base font-black text-slate-900 sm:text-lg">
+              한국 대표 질문 {benchmarkData.questionCount}개 · 답변 {benchmarkData.totalResponses}편을 뜯어보니
+            </h2>
+          </div>
+          <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
+            {`측정 주: ${benchmarkData.measuredWeek}`}
+          </span>
+        </div>
+
+        <ul className="grid gap-2 text-xs leading-relaxed text-slate-700 sm:grid-cols-2">
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <strong className="text-slate-900">
+              만장일치 {benchmarkData.unanimousCount} / {benchmarkData.questionCount}개:
+            </strong>{" "}
+            6개 AI의 1위가 전부 같았던 질문은 단 한 개도 없었습니다. 특히 &lsquo;가성비 좋은 스마트폰 추천해 줘&rsquo;는 6개 AI가{" "}
+            <strong>6개 모두 다른 1위</strong>를 냈습니다.
+          </li>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <strong className="text-slate-900">
+              단독 지목 후보 {benchmarkData.soloEntities} / {benchmarkData.totalEntities}개 ({benchmarkData.soloRatioPct}%):
+            </strong>{" "}
+            전체 추천 후보의 절반 이상이 단 1개 AI 답변에만 나왔습니다.
+          </li>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <strong className="text-slate-900">
+              출처 링크 0건 답변 {benchmarkData.uncitedResponses} / {benchmarkData.totalResponses}편:
+            </strong>{" "}
+            발라드 가수(2편), 편의점 도시락(1편), 현대 인물(1편)에서 근거 링크가 빠졌습니다.
+          </li>
+          <li className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <strong className="text-slate-900">
+              최다 출처 {benchmarkData.topDomains[0]?.domain} ({benchmarkData.topDomains[0]?.count}건):
+            </strong>{" "}
+            2위 {benchmarkData.topDomains[1]?.domain}({benchmarkData.topDomains[1]?.count}건), 3위{" "}
+            <strong>{benchmarkData.topDomains[2]?.domain}({benchmarkData.topDomains[2]?.count}건)</strong>
+            —AI가 순위 출처로 GenRank를 직접 인용했습니다.
+          </li>
+        </ul>
+
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          {benchmarkData.questions.map((row) => (
+            <div
+              key={`bench-${row.slug}`}
+              className="flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+            >
+              <a
+                href={`/q/${encodeURIComponent(row.slug)}?lang=ko`}
+                className="min-w-0 flex-1 truncate font-bold text-slate-800 hover:text-blue-600"
+              >
+                {row.text}
+                <span className="ml-1.5 font-normal text-slate-500">
+                  (1위 {row.distinctTop1}갈래 · 단독 {row.soloEntities}/{row.totalEntities})
+                </span>
+              </a>
+              <a
+                href={getGenRankQuestionUrl(row.slug, "ko")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 font-bold text-blue-700 hover:underline"
+              >
+                GenRank
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Featured Questions Directory (SSR crawlable links to /q/[slug] & GenRank.com) */}
       <section className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

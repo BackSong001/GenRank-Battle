@@ -396,6 +396,19 @@ export function ResultCard({
                     </span>
                     <span className="text-[10px] font-bold text-slate-500">
                       초기 {ai.unitCount}개
+                      {slug && (
+                        <>
+                          {" · "}
+                          <a
+                            href={getGenRankQuestionUrl(slug, lang)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-700 underline decoration-blue-200 hover:text-blue-600"
+                          >
+                            GenRank
+                          </a>
+                        </>
+                      )}
                     </span>
                   </div>
                   <p className="mt-1 text-sm font-bold text-slate-900">

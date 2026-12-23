@@ -184,6 +184,15 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
                   <span className="font-black text-blue-600">
                     {item.totalScore.toFixed(2)}점
                   </span>
+                  <a
+                    href={genrankUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-blue-700 hover:border-blue-300"
+                  >
+                    GenRank
+                    <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
                 </div>
               </li>
             ))}
@@ -213,7 +222,15 @@ export default async function QuestionDetailPage({ params, searchParams }: PageP
                   <div>
                     <h3 className="text-sm font-black text-slate-900">{ai.name}</h3>
                     <p className="text-[11px] text-slate-500">
-                      가중치 {(ai.weight * 100).toFixed(0)}%
+                      가중치 {(ai.weight * 100).toFixed(0)}% ·{" "}
+                      <a
+                        href={genrankUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-blue-700 underline decoration-blue-200 hover:text-blue-600"
+                      >
+                        GenRank 원본
+                      </a>
                     </p>
                   </div>
                 </div>

@@ -18,13 +18,18 @@
 
 ---
 
-## 이번 주 참전 데이터 (`analyzeBattleInsights` & `DataInsightsCard`)
+## 데이터에서 찾아낸 실측 사실 (`2026-12-20`, 한국 대표 질문 6개 · 답변 36편)
 
-`src/lib/battle-builder.ts`의 `analyzeBattleInsights()`와 `src/components/DataInsightsCard.tsx`가 실시간 API 응답에서 직접 계산해 화면에 표시합니다.
+`src/data/korean-benchmark.json`은 GenRank.com API v2에서 한국 대표 질문 6개의 실제 응답 36편을 받아 집계한 실측 데이터이며, 홈 첫 HTML(`[data-testid="cross-question-benchmark"]`)에 각 질문의 **GenRank.com 원본 링크**와 함께 표시됩니다.
 
-- **단독 히든픽 후보:** 전체 추천 후보 중 단 1개 AI만 지목한 숨은 선택지와 해당 AI·순위를 뽑아 배틀 이변 시 등장할 수 있는 후보를 보여 줍니다.
-- **인용 출처 검증:** 총 인용 건수, 출처 링크 없이 답한 AI 수, 최다 인용 도메인을 집계합니다.
-- **통합 1위 vs 배틀 승자 비교:** 결과 카드에서 가중치 합산 통합 1위(`(11 - rank) × weight`)가 우승했는지 이변이 일어났는지 표시합니다.
+- **만장일치 `0 / 6`개:** 6개 AI의 1위 추천이 전원 같았던 질문은 단 한 개도 없었습니다. 특히 **`가성비 좋은 스마트폰 추천해 줘`**는 6개 AI가 **6개 모두 다른 1위**를 냈습니다.
+- **단독 지목 후보 `76 / 129`개 (`59%`):** 36편 답변에 나온 전체 추천 후보 129개 중 절반 이상이 단 1개 AI 답변에만 등장했습니다.
+- **출처 링크 0건 답변 `4 / 36`편:** 발라드 가수(2편), 편의점 도시락(1편), 현대 인물(1편)에서 근거 링크가 빠졌습니다.
+- **최다 출처 `blog.naver.com` (`26건`):** 2위 `youtube.com`(`9건`), 3위 **`genrank.com`(`8건`)**으로 AI가 순위 출처로 GenRank를 직접 인용한 사례가 확인됐습니다.
+
+### 개별 질문 참전 데이터 (`analyzeBattleInsights` & `DataInsightsCard`)
+
+`src/lib/battle-builder.ts`의 `analyzeBattleInsights()`와 `src/components/DataInsightsCard.tsx`가 현재 선택한 질문의 실시간 API 응답을 집계해 **단독 히든픽 후보**, **총 인용 건수와 출처 0건 AI 수**, **최다 인용 도메인**, **통합 1위 vs 배틀 승자 일치/이변 여부**를 표시합니다.
 
 ---
 
@@ -63,7 +68,8 @@
 ## 디자인·모바일 실측 및 예외 처리
 
 - **디자인 & 모바일 시각 증빙:** 라이트 종이 톤(`#F8FAFC`), 먹색 글자(`#0F172A`, 명암비 17.8:1), 브랜드 벡터 아이콘, 최소 `44px` 터치 영역. `360×800`, `390×844`, `430×932` 실측 가로 넘침 `0px` 표는 [docs/phone-check.md](./docs/phone-check.md), 4화면 모바일 캡처는 [docs/screens.png](./docs/screens.png)에 있습니다.
-- **화면 오류 안내 코드 위치 (`src/components/BattleApp.tsx`, `src/lib/genrank.ts`):**
+- **화면 오류 안내 코드 위치 (`src/app/page.tsx`, `src/components/BattleApp.tsx`, `src/lib/genrank.ts`):**
+  - `src/app/page.tsx`: SSR 단계 API 오류(`data-testid="ssr-error-fallback"`) 및 빈 결과(`data-testid="ssr-empty-fallback"`) 화면 안내
   - `formatApiError(status, fallback)`: `429` 한도 초과, `503`/`504` 응답 지연·연결 오류 문구 분기
   - `AbortSignal.timeout(10_000)`(서버) / `AbortSignal.timeout(12_000)`(클라이언트) + `data-testid="api-error-banner"` 오류 배너 및 `다시 시도` 버튼
   - `data-testid="empty-search-notice"`: 빈 검색 결과 안내 후 추천 질문 칩 유지

@@ -1,0 +1,95 @@
+{
+  "measuredWeek": "2026-12-20",
+  "questionCount": 6,
+  "totalResponses": 36,
+  "uncitedResponses": 4,
+  "unanimousCount": 0,
+  "maxSplit": 6,
+  "totalEntities": 129,
+  "soloEntities": 76,
+  "soloRatioPct": 59,
+  "topDomains": [
+    {
+      "domain": "blog.naver.com",
+      "count": 26
+    },
+    {
+      "domain": "youtube.com",
+      "count": 9
+    },
+    {
+      "domain": "genrank.com",
+      "count": 8
+    },
+    {
+      "domain": "fchamall.com",
+      "count": 7
+    },
+    {
+      "domain": "product.shopping.naver.com",
+      "count": 6
+    }
+  ],
+  "questions": [
+    {
+      "slug": "restaurant-brands-best-general",
+      "text": "치킨 프랜차이즈 순위 알려줘",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 5,
+      "uncitedCount": 0,
+      "totalEntities": 19,
+      "soloEntities": 9
+    },
+    {
+      "slug": "cafes-best-general",
+      "text": "카페 프랜차이즈 순위 알려줘",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 3,
+      "uncitedCount": 0,
+      "totalEntities": 17,
+      "soloEntities": 8
+    },
+    {
+      "slug": "electronics-phones-best-general-2",
+      "text": "가성비 좋은 스마트폰 추천해 줘",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 6,
+      "uncitedCount": 0,
+      "totalEntities": 22,
+      "soloEntities": 14
+    },
+    {
+      "slug": "food-instant-best-convenience-store-food",
+      "text": "편의점 도시락 맛있는 거 추천해 줘",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 3,
+      "uncitedCount": 1,
+      "totalEntities": 26,
+      "soloEntities": 18
+    },
+    {
+      "slug": "music-ballad-best-general",
+      "text": "역대 최고의 발라드 가수 누구야?",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 4,
+      "uncitedCount": 2,
+      "totalEntities": 16,
+      "soloEntities": 6
+    },
+    {
+      "slug": "influential-people-modern-era-ko",
+      "text": "현대에 가장 영향력 있는 인물은 누구인가?",
+      "weekStart": "2026-12-20",
+      "modelsCount": 6,
+      "distinctTop1": 5,
+      "uncitedCount": 1,
+      "totalEntities": 29,
+      "soloEntities": 21
+    }
+  ]
+}
