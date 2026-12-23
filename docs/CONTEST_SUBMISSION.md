@@ -57,7 +57,7 @@ GenRank.com API v2의 실제 6개 AI 검색 결과와 가중치를 기반으로,
 - 한·미·일(KR/EN/JP) 검색 & 9:16 쇼츠 WebM 녹화 지원
 
 🔗 GitHub: https://github.com/BackSong001/GenRank-Battle
-🌐 배포 주소: https://genrank-battle.jhgu2014.workers.dev
+🌐 배포 주소: https://genrank-battle.pages.dev
 
 Source: GenRank.com
 ```
