@@ -119,18 +119,12 @@ test.describe("GenRank Battle Website E2E (TC-WEB-01 ~ TC-WEB-08)", () => {
     expect(overflow).toBe(true);
   });
 
-  test("TC-WEB-09 & TC-WEB-10: tank FFA and territory control tabs render cleanly", async ({
+  test("TC-WEB-09: tank FFA tab renders cleanly", async ({
     page,
   }) => {
     await page.goto("/");
     await page.getByTestId("tab-tank").click();
     await expect(page.getByTestId("tank-canvas")).toBeVisible();
     await expect(page.getByTestId("tank-hp-grid")).toBeVisible();
-
-    await page.getByTestId("tab-territory").click();
-    await expect(page.getByTestId("territory-canvas")).toBeVisible();
-    await expect(page.getByTestId("territory-trait-grid")).toBeVisible();
-    await expect(page.getByTestId("territory-trait-grid")).toContainText("SPLITS");
-    await expect(page.getByTestId("territory-trait-grid")).toContainText("SPREAD");
   });
 });

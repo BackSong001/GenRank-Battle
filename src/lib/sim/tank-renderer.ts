@@ -75,13 +75,13 @@ export function renderTankSimulation(
     ctx.stroke();
   }
 
-  // Obstacles (dark slate metallic blocks)
+  // Obstacles
   for (const obs of sim.obstacles) {
     roundedRect(ctx, obs.x, obs.y, obs.w, obs.h, 8);
-    ctx.fillStyle = "#1E293B";
+    ctx.fillStyle = "#334155";
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = "#0F172A";
     ctx.stroke();
   }
 
@@ -175,16 +175,16 @@ export function renderTankSimulation(
   roundedRect(ctx, TANK_LEFT, TANK_TOP, arenaW, arenaH, 20);
   ctx.stroke();
 
-  // Embedded Top Header (deep OLED dark neon bar)
+  // Embedded Top Header
   ctx.fillStyle = colors.arena.backdrop;
   ctx.fillRect(0, 0, TANK_ARENA_W, TANK_HEADER_H);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "900 30px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#FACC15";
+  ctx.fillStyle = colors.accent;
   ctx.fillText("6 AI Tank FFA.", TANK_ARENA_W * 0.32, 34);
-  ctx.fillStyle = "#F8FAFC";
+  ctx.fillStyle = colors.text;
   ctx.fillText("Ricochet & Survive.", TANK_ARENA_W * 0.67, 34);
 
   const n = sim.factions.length;
@@ -195,29 +195,29 @@ export function renderTankSimulation(
     const dead = !t.alive;
 
     roundedRect(ctx, 18 + colW * idx + 3, 62, colW - 6, 60, 12);
-    ctx.fillStyle = dead ? "#0B0F19" : "#0F172A";
+    ctx.fillStyle = dead ? colors.surfaceMuted : colors.surface;
     ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = dead ? "#1E293B" : f.color;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = dead ? colors.border : f.color;
     ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(cx - colW * 0.24, 82, 11, 0, Math.PI * 2);
-    ctx.fillStyle = dead ? "#334155" : f.color;
+    ctx.fillStyle = dead ? "#94A3B8" : f.color;
     ctx.fill();
     if (dead) {
-      ctx.fillStyle = "#94A3B8";
+      ctx.fillStyle = "#FFFFFF";
       ctx.font = "900 10px system-ui, sans-serif";
       ctx.fillText("X", cx - colW * 0.24, 82);
     } else {
-      drawBrandMark(ctx, f.modelId, cx - colW * 0.24, 82, 7.6, "#05070B");
+      drawBrandMark(ctx, f.modelId, cx - colW * 0.24, 82, 7.6, "#FFFFFF");
     }
 
-    ctx.fillStyle = dead ? "#475569" : "#F8FAFC";
+    ctx.fillStyle = dead ? "#94A3B8" : colors.text;
     ctx.font = "900 18px system-ui, sans-serif";
     ctx.fillText(`${t.hp}`, cx + colW * 0.16, 83);
 
-    ctx.fillStyle = dead ? "#475569" : "#CBD5E1";
+    ctx.fillStyle = dead ? "#94A3B8" : colors.textSecondary;
     ctx.font = "700 10px system-ui, sans-serif";
     ctx.fillText(f.shortName, cx, 109);
   });

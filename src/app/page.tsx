@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Crosshair, Grid2x2, Loader2, MapPin, Search, Swords } from "lucide-react";
+import { Crosshair, Loader2, MapPin, Search, Swords } from "lucide-react";
 import { BattleArena } from "@/components/BattleArena";
 import { HexMatchup } from "@/components/HexMatchup";
 import { ResultCard } from "@/components/ResultCard";
 import { TankArena } from "@/components/TankArena";
-import { TerritoryArena } from "@/components/TerritoryArena";
 import {
   applyCustomUnitCounts,
   rotateFactions,
@@ -18,7 +17,7 @@ import type {
   RegionSummary,
 } from "@/lib/genrank-types";
 
-type GameTab = "swarm" | "tank" | "territory";
+type GameTab = "swarm" | "tank";
 type Phase = "pick" | "battle" | "result";
 
 const CUSTOM_UNITS_KEY = "genrank_custom_units_v1";
@@ -257,15 +256,14 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* 3 Game Mode Tabs */}
+      {/* 2 Game Mode Tabs */}
       <nav
         aria-label="게임 모드 선택"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm"
       >
         {[
           { id: "swarm" as const, label: "스웜 배틀", icon: Swords },
           { id: "tank" as const, label: "탱크 개인전", icon: Crosshair },
-          { id: "territory" as const, label: "땅따먹기", icon: Grid2x2 },
         ].map(({ id, label, icon: Icon }) => {
           const active = activeTab === id;
           return (
@@ -424,16 +422,6 @@ export default function HomePage() {
         {/* Tab 2: Tank Free-for-All */}
         {!loadingBattle && battle && activeTab === "tank" && (
           <TankArena
-            factions={battle.factions}
-            slug={battle.question.slug}
-            questionText={battle.question.text}
-            onFinish={handleFinishArenaMode}
-          />
-        )}
-
-        {/* Tab 3: Territory Control */}
-        {!loadingBattle && battle && activeTab === "territory" && (
-          <TerritoryArena
             factions={battle.factions}
             slug={battle.question.slug}
             questionText={battle.question.text}
