@@ -50,18 +50,24 @@ export function calculateUnitCount(customCount?: number): number {
 }
 
 /**
- * Rotate faction order clockwise and recompute symmetric matchup indices.
+ * Rotate factions to genuinely change matchups while keeping index 0 anchored.
+ * Rotating all N positions together preserves cyclic distances (b - a mod N);
+ * anchoring slot 0 and shifting slots 1..N-1 produces a fresh matchup every click.
  */
 export function rotateFactions(
   factions: AiFaction[],
   steps = 1
 ): AiFaction[] {
   const n = factions.length;
-  if (n <= 1) return factions;
-  const shift = ((steps % n) + n) % n;
+  if (n <= 2) return factions;
+  const ringLen = n - 1;
+  const shift = ((steps % ringLen) + ringLen) % ringLen;
   if (shift === 0) return factions;
 
-  const rotated = factions.map((_, i) => factions[(i - shift + n) % n]);
+  const rest = factions.slice(1);
+  const rotatedRest = rest.map((_, i) => rest[(i - shift + ringLen) % ringLen]);
+  const rotated = [factions[0], ...rotatedRest];
+
   return rotated.map((f, index) => {
     const winsAgainst: number[] = [];
     const losesAgainst: number[] = [];

@@ -48,12 +48,17 @@ describe("battle-builder (TC-SIM-01 ~ TC-SIM-03)", () => {
     expect(updated[1].unitCount).toBe(40);
   });
 
-  it("TC-SIM-02: guarantees exact 2W-2L-1D symmetry and clockwise rotation", () => {
+  it("TC-SIM-02: guarantees exact 2W-2L-1D symmetry and rotation changes real matchups", () => {
     const payload = buildSixAiBattle(snapshot, snapshot.models, "ko", "snapshot");
     const firstId = payload.factions[0].modelId;
+    const beforeWins = payload.factions[0].winsAgainst.map(
+      (i) => payload.factions[i].modelId
+    );
     const rotated = rotateFactions(payload.factions, 1);
-    expect(rotated[1].modelId).toBe(firstId);
-    expect(rotated[1].index).toBe(1);
+    // Slot 0 stays anchored while slots 1..5 rotate clockwise, producing different opponents
+    expect(rotated[0].modelId).toBe(firstId);
+    const afterWins = rotated[0].winsAgainst.map((i) => rotated[i].modelId);
+    expect(afterWins).not.toEqual(beforeWins);
 
     for (let a = 0; a < 6; a++) {
       let wins = 0;

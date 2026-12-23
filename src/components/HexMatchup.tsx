@@ -7,6 +7,7 @@ import {
   DEFAULT_UNIT_COUNT,
   MAX_TOTAL_UNITS,
   MIN_UNIT_COUNT,
+  resolveMatchup,
   validateCustomUnitCounts,
 } from "@/lib/battle-builder";
 import type { AiFaction } from "@/lib/genrank-types";
@@ -15,6 +16,7 @@ import { BrandIcon } from "./BrandIcon";
 interface HexMatchupProps {
   questionText: string;
   factions: AiFaction[];
+  rotationSteps: number;
   blindMode: boolean;
   onToggleBlind: () => void;
   onRotateClockwise: () => void;
@@ -29,6 +31,7 @@ const RING_RADIUS = 128;
 export function HexMatchup({
   questionText,
   factions,
+  rotationSteps,
   blindMode,
   onToggleBlind,
   onRotateClockwise,
@@ -54,14 +57,36 @@ export function HexMatchup({
 
   const activeIndex = hoveredIndex ?? selectedIndex;
   const activeFaction = factions[activeIndex] ?? factions[0];
+  const n = Math.max(1, factions.length);
 
-  const positions = factions.map((_, idx) => {
-    const angle = -Math.PI / 2 + (idx * Math.PI * 2) / Math.max(1, factions.length);
+  // Fixed hexagon slot coordinates (arrows live here)
+  const slotPositions = factions.map((_, slot) => {
+    const angle = -Math.PI / 2 + (slot * Math.PI * 2) / n;
     return {
       x: CENTER + Math.cos(angle) * RING_RADIUS,
       y: CENTER + Math.sin(angle) * RING_RADIUS,
     };
   });
+
+  // Anchor faction 0 at top slot and rotate factions 1..n-1 clockwise so every click changes real matchups
+  const ringLen = Math.max(1, n - 1);
+  const shift = ((rotationSteps % ringLen) + ringLen) % ringLen;
+  const getSlotOf = (factionIdx: number) => {
+    if (factionIdx === 0 || n <= 2) return factionIdx;
+    return 1 + ((factionIdx - 1 + shift) % ringLen);
+  };
+
+  const activeSlot = getSlotOf(activeIndex);
+  const activeWins: number[] = [];
+  const activeLoses: number[] = [];
+  const activeDraws: number[] = [];
+  for (let i = 0; i < factions.length; i++) {
+    if (i === activeIndex) continue;
+    const outcome = resolveMatchup(activeSlot, getSlotOf(i), n);
+    if (outcome === "win") activeWins.push(i);
+    else if (outcome === "lose") activeLoses.push(i);
+    else if (outcome === "draw") activeDraws.push(i);
+  }
 
   const handleCountChange = (modelId: string, rawValue: string) => {
     const parsed = rawValue === "" ? 0 : parseInt(rawValue, 10);
@@ -177,13 +202,15 @@ export function HexMatchup({
             strokeDasharray="4 6"
           />
 
+          {/* Fixed matchup arrows based on current slot assignments */}
           {activeFaction &&
-            positions.map((toPos, idx) => {
+            factions.map((_, idx) => {
               if (idx === activeIndex) return null;
-              const fromPos = positions[activeIndex];
-              const isWin = activeFaction.winsAgainst.includes(idx);
-              const isLose = activeFaction.losesAgainst.includes(idx);
-              const isDraw = activeFaction.drawsAgainst.includes(idx);
+              const fromPos = slotPositions[activeSlot];
+              const toPos = slotPositions[getSlotOf(idx)];
+              const isWin = activeWins.includes(idx);
+              const isLose = activeLoses.includes(idx);
+              const isDraw = activeDraws.includes(idx);
 
               const dx = toPos.x - fromPos.x;
               const dy = toPos.y - fromPos.y;
@@ -242,16 +269,21 @@ export function HexMatchup({
               return null;
             })}
 
+          {/* AI nodes glide smoothly to their new slot coordinates; arrows stay anchored to slots */}
           {factions.map((faction, idx) => {
-            const pos = positions[idx];
+            const targetSlot = getSlotOf(idx);
+            const pos = slotPositions[targetSlot];
             const isActive = idx === activeIndex;
-            const isWin = activeFaction?.winsAgainst.includes(idx);
-            const isLose = activeFaction?.losesAgainst.includes(idx);
+            const isWin = activeWins.includes(idx);
+            const isLose = activeLoses.includes(idx);
 
             return (
               <g
                 key={faction.modelId}
-                transform={`translate(${pos.x}, ${pos.y})`}
+                style={{
+                  transform: `translate(${pos.x}px, ${pos.y}px)`,
+                  transition: "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
                 onClick={() => setSelectedIndex(idx)}
                 onMouseEnter={() => setHoveredIndex(idx)}
                 onMouseLeave={() => setHoveredIndex(null)}
@@ -329,7 +361,7 @@ export function HexMatchup({
             <div>
               <p className="font-bold text-emerald-700">이김 (전향시킴)</p>
               <p className="text-slate-700">
-                {activeFaction.winsAgainst
+                {activeWins
                   .map((i) => factions[i]?.shortName)
                   .filter(Boolean)
                   .join(", ") || "-"}
@@ -341,7 +373,7 @@ export function HexMatchup({
             <div>
               <p className="font-bold text-rose-700">짐 (전향당함)</p>
               <p className="text-slate-700">
-                {activeFaction.losesAgainst
+                {activeLoses
                   .map((i) => factions[i]?.shortName)
                   .filter(Boolean)
                   .join(", ") || "-"}
@@ -353,7 +385,7 @@ export function HexMatchup({
             <div>
               <p className="font-bold text-slate-600">무승부 (탄성 반사)</p>
               <p className="text-slate-700">
-                {activeFaction.drawsAgainst
+                {activeDraws
                   .map((i) => factions[i]?.shortName)
                   .filter(Boolean)
                   .join(", ") || "-"}

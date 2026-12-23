@@ -93,7 +93,8 @@ export function TerritoryArena({
     const sim = createTerritorySimulation(
       factions,
       traits,
-      Date.now() + runKey * 6151
+      Date.now() + runKey * 6151,
+      runKey > 1
     );
     finishReportedRef.current = false;
     setCellCounts(sim.counts.slice());

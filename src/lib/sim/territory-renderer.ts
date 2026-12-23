@@ -41,7 +41,7 @@ export function renderTerritorySimulation(
   ctx.fillStyle = colors.arena.backdrop;
   ctx.fillRect(0, 0, TERR_ARENA_W, TERR_ARENA_H);
 
-  const shake = sim.trauma * sim.trauma * 9;
+  const shake = sim.trauma * sim.trauma * 4;
   const sx = shake > 0.1 ? Math.sin(sim.shakeTime * 1.7) * shake : 0;
   const sy = shake > 0.1 ? Math.sin(sim.shakeTime * 2.3) * shake : 0;
 

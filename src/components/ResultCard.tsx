@@ -31,6 +31,7 @@ export function ResultCard({
   onBackToMatchup,
 }: ResultCardProps) {
   const [showOthers, setShowOthers] = useState(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [copied, setCopied] = useState(false);
 
   const winners = winnerIndices
@@ -41,6 +42,15 @@ export function ResultCard({
   const isJoint = winners.length > 1;
   const winnerSet = new Set(winnerIndices);
   const others = factions.filter((_, idx) => !winnerSet.has(idx));
+
+  const toggleExpand = (modelId: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(modelId)) next.delete(modelId);
+      else next.add(modelId);
+      return next;
+    });
+  };
 
   const handleShare = async () => {
     const winnerText = winners.map((w) => `${w.name} (${w.topAnswer})`).join(" & ");
@@ -88,59 +98,84 @@ export function ResultCard({
 
       {/* Winning AI(s) Actual Answers */}
       <div className={`grid gap-3 ${isJoint ? "sm:grid-cols-2" : ""}`}>
-        {winners.map((winner) => (
-          <div
-            key={winner.modelId}
-            className="rounded-xl border p-4"
-            style={{
-              borderColor: `${winner.color}66`,
-              backgroundColor: `${winner.color}0D`,
-            }}
-          >
-            <p className="text-xs font-bold text-slate-600">
-              {isJoint ? `${winner.name} 1순위 검색 결과` : "최후 생존 AI의 1순위 검색 결과"}
-            </p>
-            <p className="mt-1 text-2xl font-black text-slate-900">
-              {winner.topAnswer}
-            </p>
-            {winner.responseText && (
-              <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-slate-700">
-                {winner.responseText}
+        {winners.map((winner) => {
+          const isExpanded = expandedIds.has(winner.modelId);
+          return (
+            <div
+              key={winner.modelId}
+              className="rounded-xl border p-4"
+              style={{
+                borderColor: `${winner.color}66`,
+                backgroundColor: `${winner.color}0D`,
+              }}
+            >
+              <p className="text-xs font-bold text-slate-600">
+                {isJoint
+                  ? `${winner.name} 1순위 검색 결과`
+                  : "최후 생존 AI의 1순위 검색 결과"}
               </p>
-            )}
-
-            {winner.entities.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {winner.entities.slice(0, 6).map((ent) => (
-                  <span
-                    key={`${ent.id}-${ent.rank}`}
-                    className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+              <p className="mt-1 text-2xl font-black text-slate-900">
+                {winner.topAnswer}
+              </p>
+              {winner.responseText && (
+                <div className="mt-2">
+                  <p
+                    className={`whitespace-pre-line text-sm leading-relaxed text-slate-700 ${
+                      isExpanded ? "" : "line-clamp-4"
+                    }`}
                   >
-                    {ent.rank ? `#${ent.rank} ` : ""}
-                    {ent.name}
-                  </span>
-                ))}
-              </div>
-            )}
+                    {winner.responseText}
+                  </p>
+                  {winner.responseText.length > 140 && (
+                    <button
+                      type="button"
+                      data-testid={`expand-winner-${winner.index}`}
+                      onClick={() => toggleExpand(winner.modelId)}
+                      className="mt-1.5 text-xs font-bold text-blue-600 hover:text-blue-500"
+                    >
+                      {isExpanded ? "접기 ▲" : "더보기 ▼"}
+                    </button>
+                  )}
+                </div>
+              )}
 
-            {winner.citations.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
-                {winner.citations.slice(0, 3).map((cit) => (
-                  <a
-                    key={cit.url}
-                    href={cit.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-600 hover:border-blue-400"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    {cit.domain}
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        ))}
+              {winner.entities.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {(isExpanded ? winner.entities : winner.entities.slice(0, 6)).map(
+                    (ent) => (
+                      <span
+                        key={`${ent.id}-${ent.rank}`}
+                        className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+                      >
+                        {ent.rank ? `#${ent.rank} ` : ""}
+                        {ent.name}
+                      </span>
+                    )
+                  )}
+                </div>
+              )}
+
+              {winner.citations.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {(isExpanded ? winner.citations : winner.citations.slice(0, 3)).map(
+                    (cit) => (
+                      <a
+                        key={cit.url}
+                        href={cit.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-blue-600 hover:border-blue-400"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        {cit.domain}
+                      </a>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Action Buttons */}
@@ -193,35 +228,69 @@ export function ResultCard({
               data-testid="other-ai-list"
               className="grid gap-2 border-t border-slate-200 p-3 sm:grid-cols-2"
             >
-              {others.map((ai) => (
-                <div
-                  key={ai.modelId}
-                  className="rounded-lg border border-slate-200 bg-white p-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
-                      <span
-                        className="flex h-5 w-5 items-center justify-center rounded-full text-white"
-                        style={{ backgroundColor: ai.color }}
-                      >
-                        <BrandIcon modelId={ai.modelId} className="h-3 w-3" />
+              {others.map((ai) => {
+                const isExpanded = expandedIds.has(ai.modelId);
+                return (
+                  <div
+                    key={ai.modelId}
+                    className="rounded-lg border border-slate-200 bg-white p-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+                        <span
+                          className="flex h-5 w-5 items-center justify-center rounded-full text-white"
+                          style={{ backgroundColor: ai.color }}
+                        >
+                          <BrandIcon modelId={ai.modelId} className="h-3 w-3" />
+                        </span>
+                        {ai.name}
                       </span>
-                      {ai.name}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500">
-                      초기 {ai.unitCount}개
-                    </span>
-                  </div>
-                  <p className="mt-1 text-sm font-bold text-slate-900">
-                    1픽: {ai.topAnswer}
-                  </p>
-                  {ai.responseText && (
-                    <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
-                      {ai.responseText}
+                      <span className="text-[10px] font-bold text-slate-500">
+                        초기 {ai.unitCount}개
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-bold text-slate-900">
+                      1픽: {ai.topAnswer}
                     </p>
-                  )}
-                </div>
-              ))}
+                    {ai.responseText && (
+                      <div className="mt-1">
+                        <p
+                          className={`whitespace-pre-line text-[11px] leading-relaxed text-slate-500 ${
+                            isExpanded ? "" : "line-clamp-2"
+                          }`}
+                        >
+                          {ai.responseText}
+                        </p>
+                        {ai.responseText.length > 70 && (
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(ai.modelId)}
+                            className="mt-1 text-[11px] font-bold text-blue-600 hover:text-blue-500"
+                          >
+                            {isExpanded ? "접기 ▲" : "더보기 ▼"}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {isExpanded && ai.citations.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {ai.citations.map((cit) => (
+                          <a
+                            key={cit.url}
+                            href={cit.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-600"
+                          >
+                            <ExternalLink className="h-2.5 w-2.5" />
+                            {cit.domain}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

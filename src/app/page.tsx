@@ -55,6 +55,7 @@ export default function HomePage() {
 
   const [phase, setPhase] = useState<Phase>("pick");
   const [blindMode, setBlindMode] = useState(true);
+  const [rotationSteps, setRotationSteps] = useState(0);
   const [battleRunKey, setBattleRunKey] = useState(1);
 
   const [winnerIndices, setWinnerIndices] = useState<number[]>([]);
@@ -143,10 +144,7 @@ export default function HomePage() {
   };
 
   const handleRotateClockwise = () => {
-    setBattle((prev) => {
-      if (!prev) return prev;
-      return { ...prev, factions: rotateFactions(prev.factions, 1) };
-    });
+    setRotationSteps((prev) => prev + 1);
   };
 
   const handleSaveUnitCounts = (countsByModelId: Record<string, number>) => {
@@ -395,6 +393,7 @@ export default function HomePage() {
           <HexMatchup
             questionText={battle.question.text}
             factions={battle.factions}
+            rotationSteps={rotationSteps}
             blindMode={blindMode}
             onToggleBlind={() => setBlindMode((prev) => !prev)}
             onRotateClockwise={handleRotateClockwise}
@@ -408,7 +407,7 @@ export default function HomePage() {
           activeTab === "swarm" &&
           (phase === "battle" || phase === "result") && (
             <BattleArena
-              factions={battle.factions}
+              factions={rotateFactions(battle.factions, rotationSteps)}
               battleRunKey={battleRunKey}
               slug={battle.question.slug}
               onFinish={handleFinishSwarm}
@@ -444,7 +443,11 @@ export default function HomePage() {
           winnerIndices.length > 0 && (
             <ResultCard
               questionText={battle.question.text}
-              factions={battle.factions}
+              factions={
+                activeTab === "swarm"
+                  ? rotateFactions(battle.factions, rotationSteps)
+                  : battle.factions
+              }
               winnerIndices={winnerIndices}
               elapsedSec={elapsedSec}
               onReplay={() => {

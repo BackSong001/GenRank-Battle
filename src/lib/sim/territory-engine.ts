@@ -191,7 +191,8 @@ export function shuffleTraits(seed = Date.now()): TerritoryTrait[] {
 
 function buildVoronoiCells(
   rng: () => number,
-  teamCount: number
+  teamCount: number,
+  randomizeStart: boolean
 ): { cells: VoronoiCell[]; gridCols: number; gridRows: number; cellLookup: number[] } {
   const cols = 12;
   const rows = 13;
@@ -216,14 +217,16 @@ function buildVoronoiCells(
     { x: TERR_LEFT, y: TERR_BOTTOM },
   ];
 
-  // Randomized starting territory anchors around center
+  // Keep fixed clockwise order on initial start; shuffle only on random restart
   const cx = (TERR_LEFT + TERR_RIGHT) / 2;
   const cy = (TERR_TOP + TERR_BOTTOM) / 2;
-  const angleOffset = rng() * Math.PI * 2;
+  const angleOffset = randomizeStart ? rng() * Math.PI * 2 : -Math.PI / 2;
   const teamOrder = Array.from({ length: teamCount }, (_, i) => i);
-  for (let i = teamOrder.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [teamOrder[i], teamOrder[j]] = [teamOrder[j], teamOrder[i]];
+  if (randomizeStart) {
+    for (let i = teamOrder.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [teamOrder[i], teamOrder[j]] = [teamOrder[j], teamOrder[i]];
+    }
   }
   const anchors: Vec2[] = Array.from({ length: teamCount }, (_, teamIdx) => {
     const slot = teamOrder[teamIdx];
@@ -303,7 +306,8 @@ function findCellAt(sim: TerritorySimulation, x: number, y: number): VoronoiCell
 export function createTerritorySimulation(
   factions: AiFaction[],
   traitsInput?: TerritoryTrait[],
-  seed = Date.now()
+  seed = Date.now(),
+  randomizeStart = false
 ): TerritorySimulation {
   const rng = mulberry32(seed);
   const n = factions.length;
@@ -312,7 +316,11 @@ export function createTerritorySimulation(
       ? traitsInput.slice(0, n)
       : shuffleTraits(seed).slice(0, n);
 
-  const { cells, gridCols, gridRows, cellLookup } = buildVoronoiCells(rng, n);
+  const { cells, gridCols, gridRows, cellLookup } = buildVoronoiCells(
+    rng,
+    n,
+    randomizeStart
+  );
   const counts = new Array<number>(n).fill(0);
   for (const c of cells) counts[c.owner] += 1;
 
@@ -395,7 +403,7 @@ function captureCell(sim: TerritorySimulation, cell: VoronoiCell, newOwner: numb
     const f = sim.factions[oldOwner];
     sim.units = sim.units.filter((u) => u.team !== oldOwner);
     sim.orbs = sim.orbs.filter((o) => o.team !== oldOwner);
-    sim.trauma = Math.min(1, sim.trauma + 0.6);
+    sim.trauma = Math.min(0.6, sim.trauma + 0.28);
     sim.banner = {
       text: `${f.shortName.toUpperCase()} WIPED OUT`,
       color: f.color,
@@ -595,7 +603,6 @@ export function stepTerritorySimulation(
       u.vx = (u.vx / sp) * targetSp;
       u.vy = (u.vy / sp) * targetSp;
       spawnSparks(sim, u.x, u.y, sim.factions[u.team].color, 5);
-      sim.trauma = Math.min(1, sim.trauma + 0.12);
     }
 
     // SPLITS: every 5 bounces/captures spawns a mini splitter
@@ -739,9 +746,9 @@ export function stepTerritorySimulation(
       const my = (a.y + b.y) / 2;
       spawnSparks(sim, mx, my, sim.factions[a.team].color, 5);
       spawnSparks(sim, mx, my, sim.factions[b.team].color, 5);
-      sim.trauma = Math.min(1, sim.trauma + 0.24);
+      sim.trauma = Math.min(0.6, sim.trauma + 0.08);
       if (a.isLeader && b.isLeader) {
-        sim.hitStopUntil = Math.max(sim.hitStopUntil, 0.025);
+        sim.hitStopUntil = Math.max(sim.hitStopUntil, 0.02);
       }
     }
   }
